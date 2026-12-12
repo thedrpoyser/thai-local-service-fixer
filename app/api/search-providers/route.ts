@@ -1,4 +1,5 @@
 import { providersFor, rulesFor } from "@/lib/catalog";
+import { authorize } from "@/lib/access";
 import type { CategoryId, Provider, SearchHighlight, SearchResponse } from "@/lib/types";
 import { connection } from "next/server";
 
@@ -12,6 +13,9 @@ type ExaHit = {
 };
 
 export async function POST(request: Request) {
+  const denied = await authorize(request, "search", 30);
+  if (denied) return denied;
+
   let body: { category?: string; query?: string };
   try {
     body = (await request.json()) as { category?: string; query?: string };
@@ -73,7 +77,9 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await authorize(request, "search", 30);
+  if (denied) return denied;
   await connection();
   return Response.json({
     ok: true,

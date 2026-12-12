@@ -1,6 +1,7 @@
 import { ConvexHttpClient } from "convex/browser";
 import { anyApi } from "convex/server";
 import { connection } from "next/server";
+import { authorize } from "@/lib/access";
 import type { RequestStatus } from "@/lib/types";
 
 const STATUSES: RequestStatus[] = [
@@ -11,12 +12,16 @@ const STATUSES: RequestStatus[] = [
   "Resolved",
 ];
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await authorize(request, "requests", 80);
+  if (denied) return denied;
   await connection();
-  return Response.json(await listOrLocal());
+  return Response.json(await listOrLocal(), { headers: { "cache-control": "private, no-store" } });
 }
 
 export async function POST(request: Request) {
+  const denied = await authorize(request, "requests", 80);
+  if (denied) return denied;
   const body = await readJson(request);
   const category = stringField(body, "category");
   const title = stringField(body, "title");
@@ -37,6 +42,8 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  const denied = await authorize(request, "requests", 80);
+  if (denied) return denied;
   const body = await readJson(request);
   const id = stringField(body, "id");
   const status = stringField(body, "status");
