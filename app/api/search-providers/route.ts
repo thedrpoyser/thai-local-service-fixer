@@ -1,5 +1,6 @@
 import { providersFor, rulesFor } from "@/lib/catalog";
 import { authorize } from "@/lib/access";
+import { httpsUrl } from "@/lib/https";
 import type { CategoryId, Provider, SearchHighlight, SearchResponse } from "@/lib/types";
 import { connection } from "next/server";
 
@@ -13,8 +14,8 @@ type ExaHit = {
 };
 
 export async function POST(request: Request) {
-  const denied = await authorize(request, "search", 30);
-  if (denied) return denied;
+  const gate = await authorize(request, "search", 30);
+  if (gate instanceof Response) return gate;
 
   let body: { category?: string; query?: string };
   try {
@@ -78,8 +79,8 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const denied = await authorize(request, "search", 30);
-  if (denied) return denied;
+  const gate = await authorize(request, "search", 30);
+  if (gate instanceof Response) return gate;
   await connection();
   return Response.json({
     ok: true,
@@ -113,7 +114,7 @@ function mapExa(results: ExaHit[], category: CategoryId): Provider[] {
       area: "Chiang Mai",
       hours: "Confirm on the listing",
       price: "Confirm when you message them",
-      url: hit.url,
+      url: httpsUrl(hit.url) ?? undefined,
       why: snippet || "Live result from Exa. Open the listing before you go.",
       tags: ["Live", "Exa"],
       source: "exa",
@@ -126,7 +127,7 @@ function mapExa(results: ExaHit[], category: CategoryId): Provider[] {
 function toHighlight(hit: ExaHit): SearchHighlight {
   return {
     title: cleanTitle(hit.title) || "Listing",
-    url: hit.url ?? "",
+    url: httpsUrl(hit.url) ?? "",
     text: snippetOf(hit),
   };
 }

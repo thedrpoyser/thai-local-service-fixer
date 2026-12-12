@@ -5,6 +5,7 @@ import { AddressCard, addressFromProvider } from "@/components/AddressCard";
 import { RequestsProvider, useTracker } from "@/components/RequestsProvider";
 import { TrackerPanel } from "@/components/TrackerPanel";
 import { formatThaiAddress, lineUrl, whatsAppUrl } from "@/lib/address";
+import { httpsUrl } from "@/lib/https";
 import { PRESETS, providersFor, rulesFor, searchQueryFor } from "@/lib/catalog";
 import { scriptFor } from "@/lib/messages";
 import { base64ToBlob, downloadBlob, speakThai, stopSpeaking, synthesizeDemoWav } from "@/lib/speech";
@@ -350,8 +351,8 @@ function Desk() {
                         <p>{item.why}</p>
                         <div className="row-actions">
                           {item.phone ? <a href={`tel:${item.phone.replace(/\s/g, "")}`}>{item.phone}</a> : null}
-                          {item.url ? (
-                            <a href={item.url} target="_blank" rel="noreferrer">
+                          {httpsUrl(item.url) ? (
+                            <a href={httpsUrl(item.url) ?? undefined} target="_blank" rel="noreferrer">
                               Listing
                             </a>
                           ) : null}
@@ -377,8 +378,8 @@ function Desk() {
                         <h3>From the web</h3>
                         {result.highlights.map((item) => (
                           <p key={item.url || item.title}>
-                            {item.url ? (
-                              <a href={item.url} target="_blank" rel="noreferrer">
+                            {httpsUrl(item.url) ? (
+                              <a href={httpsUrl(item.url) ?? undefined} target="_blank" rel="noreferrer">
                                 {item.title}
                               </a>
                             ) : (

@@ -8,7 +8,7 @@ It is a three-step desk:
 2. **Vetted matches and current rules.** `/api/search-providers` calls Exa when `EXA_API_KEY` is set. Otherwise it serves a curated Chiang Mai shortlist and labels the screen Demo.
 3. **Polite Thai voice note.** `/api/voice-note` calls ElevenLabs (`eleven_multilingual_v2`) when `ELEVENLABS_API_KEY` is set and returns a playable MP3. Without a key, Play uses the browser Thai voice and Download saves a synthesized demo note. Copy, WhatsApp (`wa.me`), LINE, and a Thai address card sit beside the note.
 
-The request tracker follows `Searching → Provider Matched → Voice Note Ready → Sent → Resolved`. Convex stores that log when `CONVEX_URL` or `NEXT_PUBLIC_CONVEX_URL` points at a deployment with this repo’s `convex/` functions. Otherwise the log stays in the browser.
+The request tracker follows `Searching → Provider Matched → Voice Note Ready → Sent → Resolved`. The server saves that log to Convex when `CONVEX_URL` is set and the signed-in viewer’s token checks out. The browser never talks to Convex directly. Otherwise the log stays in this browser.
 
 ## Quickstart
 
@@ -28,8 +28,7 @@ Copy `.env.example` to `.env.local` and fill in what you have.
 | `EXA_API_KEY` | Live provider search. [Exa dashboard](https://dashboard.exa.ai/api-keys) |
 | `ELEVENLABS_API_KEY` | Studio Thai MP3s. [ElevenLabs API keys](https://elevenlabs.io/app/settings/api-keys) |
 | `ELEVENLABS_VOICE_ID` | Optional. Defaults to a male voice for ครับ and a female voice for ค่ะ. Model is `eleven_multilingual_v2`. |
-| `CONVEX_URL` | Server tracker at `/api/requests`. |
-| `NEXT_PUBLIC_CONVEX_URL` | Same deployment URL, for a realtime browser subscription. |
+| `CONVEX_URL` | Server tracker at `/api/requests`. Use the `https://….convex.cloud` deployment URL. |
 
 Convex, once:
 
@@ -37,7 +36,7 @@ Convex, once:
 npx convex dev
 ```
 
-That logs you in, creates the `requests` table from `convex/schema.ts`, and prints the deployment URL. Put that URL in both Convex variables. The status pipeline and fields live in `convex/requests.ts`.
+That logs you in, creates the `requests` table from `convex/schema.ts`, and prints the deployment URL. Put that `https://….convex.cloud` URL in `CONVEX_URL` only. The status pipeline and fields live in `convex/requests.ts`. Calls from outside this app are rejected.
 
 If a key is missing or a provider errors, that step falls back to Demo and the stage path still finishes.
 

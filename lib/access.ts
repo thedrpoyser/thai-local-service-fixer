@@ -2,7 +2,9 @@ import { requireIdentity } from "../cursor/identity";
 
 const buckets = new Map<string, { count: number; reset: number }>();
 
-export async function authorize(request: Request, bucket: string, limit: number): Promise<Response | null> {
+export type Gate = { token: string };
+
+export async function authorize(request: Request, bucket: string, limit: number): Promise<Gate | Response> {
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
   if (!take(`${bucket}:${identity.sub}`, limit, 10 * 60 * 1000)) {
@@ -11,7 +13,7 @@ export async function authorize(request: Request, bucket: string, limit: number)
       { status: 429, headers: { "cache-control": "private, no-store" } },
     );
   }
-  return null;
+  return { token: identity.token };
 }
 
 function take(key: string, limit: number, windowMs: number): boolean {

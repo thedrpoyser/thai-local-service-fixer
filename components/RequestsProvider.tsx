@@ -1,8 +1,6 @@
 "use client";
 
-import { ConvexProvider, ConvexReactClient, useMutation, useQuery } from "convex/react";
-import { anyApi } from "convex/server";
-import { Component, createContext, useCallback, useContext, useEffect, useMemo, useState, type ErrorInfo, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { isRequestStatus, type RequestRecord, type RequestStatus } from "@/lib/types";
 
 const STORAGE_KEY = "tlsf-requests-v1";
@@ -32,16 +30,6 @@ export function useTracker(): Tracker {
 }
 
 export function RequestsProvider({ children }: { children: ReactNode }) {
-  const url = process.env.NEXT_PUBLIC_CONVEX_URL;
-  if (url) {
-    return (
-      <ConvexBoundary fallback={<LocalTrackerProvider>{children}</LocalTrackerProvider>}>
-        <ConvexProvider client={getClient(url)}>
-          <ConvexTrackerProvider>{children}</ConvexTrackerProvider>
-        </ConvexProvider>
-      </ConvexBoundary>
-    );
-  }
   return <ServerOrLocalTracker>{children}</ServerOrLocalTracker>;
 }
 
@@ -195,73 +183,6 @@ function useLocalTracker(): Tracker {
     () => ({ requests, mode: "local", ready, error: null, createRequest, updateRequest }),
     [requests, ready, createRequest, updateRequest],
   );
-}
-
-function ConvexTrackerProvider({ children }: { children: ReactNode }) {
-  const listed = useQuery(anyApi.requests.list);
-  const createMutation = useMutation(anyApi.requests.create);
-  const updateMutation = useMutation(anyApi.requests.update);
-  const [error, setError] = useState<string | null>(null);
-  const requests = useMemo(() => asRecords(listed), [listed]);
-
-  const createRequest = useCallback(
-    async (input: { category: string; title: string }) => {
-      const id = await createMutation(input);
-      setError(null);
-      return String(id);
-    },
-    [createMutation],
-  );
-
-  const updateRequest = useCallback(
-    async (input: UpdateInput) => {
-      try {
-        await updateMutation(input);
-        setError(null);
-      } catch {
-        setError("Convex did not save that update. The errand on screen is still fine.");
-      }
-    },
-    [updateMutation],
-  );
-
-  const value = useMemo<Tracker>(
-    () => ({
-      requests,
-      mode: "convex",
-      ready: listed !== undefined,
-      error,
-      createRequest,
-      updateRequest,
-    }),
-    [requests, listed, error, createRequest, updateRequest],
-  );
-
-  return <TrackerContext.Provider value={value}>{children}</TrackerContext.Provider>;
-}
-
-let convexClient: ConvexReactClient | null = null;
-
-function getClient(url: string): ConvexReactClient {
-  if (!convexClient) convexClient = new ConvexReactClient(url);
-  return convexClient;
-}
-
-class ConvexBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true };
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error("Convex tracker failed, using the local desk.", error, info.componentStack);
-  }
-
-  render() {
-    if (this.state.failed) return this.props.fallback;
-    return this.props.children;
-  }
 }
 
 function isRecord(value: unknown): value is RequestRecord {

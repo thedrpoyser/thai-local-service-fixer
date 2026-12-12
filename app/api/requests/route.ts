@@ -13,15 +13,17 @@ const STATUSES: RequestStatus[] = [
 ];
 
 export async function GET(request: Request) {
-  const denied = await authorize(request, "requests", 80);
-  if (denied) return denied;
+  const gate = await authorize(request, "requests", 80);
+  if (gate instanceof Response) return gate;
   await connection();
-  return Response.json(await listOrLocal(), { headers: { "cache-control": "private, no-store" } });
+  if (!gate.token) return Response.json({ mode: "local", requests: [] });
+  return Response.json(await listOrLocal(gate.token), { headers: { "cache-control": "private, no-store" } });
 }
 
 export async function POST(request: Request) {
-  const denied = await authorize(request, "requests", 80);
-  if (denied) return denied;
+  const gate = await authorize(request, "requests", 80);
+  if (gate instanceof Response) return gate;
+  if (!gate.token) return Response.json({ mode: "local", requests: [] });
   const body = await readJson(request);
   const category = stringField(body, "category");
   const title = stringField(body, "title");
@@ -33,8 +35,8 @@ export async function POST(request: Request) {
   if (!client) return Response.json({ mode: "local", requests: [] });
 
   try {
-    const id = await client.mutation(anyApi.requests.create, { category, title });
-    const requests = await client.query(anyApi.requests.list, {});
+    const id = await client.action(anyApi.requests.create, { token: gate.token, category, title });
+    const requests = await client.action(anyApi.requests.list, { token: gate.token });
     return Response.json({ mode: "convex", id: String(id), requests });
   } catch {
     return Response.json({ mode: "local", fallback: true, requests: [] });
@@ -42,8 +44,9 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const denied = await authorize(request, "requests", 80);
-  if (denied) return denied;
+  const gate = await authorize(request, "requests", 80);
+  if (gate instanceof Response) return gate;
+  if (!gate.token) return Response.json({ mode: "local", requests: [] });
   const body = await readJson(request);
   const id = stringField(body, "id");
   const status = stringField(body, "status");
@@ -55,24 +58,25 @@ export async function PATCH(request: Request) {
   if (!client) return Response.json({ mode: "local", requests: [] });
 
   try {
-    await client.mutation(anyApi.requests.update, {
+    await client.action(anyApi.requests.update, {
+      token: gate.token,
       id,
       status,
       provider: stringField(body, "provider") || undefined,
       thaiMessage: stringField(body, "thaiMessage") || undefined,
     });
-    const requests = await client.query(anyApi.requests.list, {});
+    const requests = await client.action(anyApi.requests.list, { token: gate.token });
     return Response.json({ mode: "convex", requests });
   } catch {
     return Response.json({ mode: "local", fallback: true, requests: [] });
   }
 }
 
-async function listOrLocal() {
+async function listOrLocal(token: string) {
   const client = convexClient();
   if (!client) return { mode: "local" as const, requests: [] };
   try {
-    const requests = await client.query(anyApi.requests.list, {});
+    const requests = await client.action(anyApi.requests.list, { token });
     return { mode: "convex" as const, requests };
   } catch {
     return { mode: "local" as const, fallback: true, requests: [] };
@@ -80,8 +84,8 @@ async function listOrLocal() {
 }
 
 function convexClient(): ConvexHttpClient | null {
-  const url = (process.env.CONVEX_URL || process.env.NEXT_PUBLIC_CONVEX_URL || "").trim();
-  if (!url) return null;
+  const url = (process.env.CONVEX_URL || "").trim();
+  if (!url.startsWith("https://")) return null;
   return new ConvexHttpClient(url);
 }
 

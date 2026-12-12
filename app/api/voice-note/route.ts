@@ -6,8 +6,8 @@ const FEMALE_VOICE = "21m00Tcm4TlvDq8ikWAM";
 const MAX_CHARS = 700;
 
 export async function POST(request: Request) {
-  const denied = await authorize(request, "voice", 12);
-  if (denied) return denied;
+  const gate = await authorize(request, "voice", 12);
+  if (gate instanceof Response) return gate;
 
   let body: { text?: string; politeness?: string };
   try {
@@ -72,8 +72,8 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const denied = await authorize(request, "voice", 12);
-  if (denied) return denied;
+  const gate = await authorize(request, "voice", 12);
+  if (gate instanceof Response) return gate;
   await connection();
   return Response.json({
     ok: true,
