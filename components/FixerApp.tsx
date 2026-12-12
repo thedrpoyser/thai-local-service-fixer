@@ -9,7 +9,7 @@ import { httpsUrl } from "@/lib/https";
 import { PRESETS, providersFor, rulesFor, searchQueryFor } from "@/lib/catalog";
 import { scriptFor } from "@/lib/messages";
 import { followUpFor, shopReplyFrom, SHOP_REPLY } from "@/lib/thread";
-import { base64ToBlob, downloadBlob, speakThai, stopSpeaking, synthesizeDemoWav } from "@/lib/speech";
+import { base64ToBlob, downloadBlob, shareVoiceNote, speakThai, stopSpeaking, synthesizeDemoWav } from "@/lib/speech";
 import type { CategoryId, ChatMessage, Politeness, Provider, Script, SearchResponse, ThaiAddress } from "@/lib/types";
 
 type Step = 1 | 2 | 3;
@@ -299,6 +299,15 @@ function Desk() {
     downloadBlob(audio.blob, `chiang-mai-voice-note.${extension}`);
   }
 
+  async function sendWithVoice(app: "whatsapp" | "line", text: string) {
+    sendOutreach();
+    const voice = audio ?? { blob: synthesizeDemoWav(text), mimeType: "audio/wav" };
+    const result = await shareVoiceNote({ blob: voice.blob, mimeType: voice.mimeType, text });
+    if (result === "downloaded") {
+      window.open(app === "whatsapp" ? whatsAppUrl(text) : lineUrl(text), "_blank", "noopener,noreferrer");
+    }
+  }
+
   const title =
     category === "custom"
       ? customText.trim() || "Custom errand"
@@ -489,19 +498,19 @@ function Desk() {
               </div>
               <p className="quiet">
                 {audio?.mode === "live"
-                  ? "This is a studio MP3. Download it or send the text."
-                  : "Demo Mode speaks Thai with this browser. Download saves a synthesized note until an ElevenLabs key is connected."}
+                  ? "WhatsApp and LINE open with this voice note attached."
+                  : "WhatsApp and LINE open with the voice note attached. On this browser the file is the demo recording until an ElevenLabs key is connected."}
               </p>
               <div className="actions">
                 <button type="button" className="ghost" onClick={() => void copy(script.thai, "thai")}>
                   {copied === "thai" ? "Copied" : "Copy Thai message"}
                 </button>
-                <a className="ghost" href={whatsAppUrl(script.thai)} target="_blank" rel="noreferrer" onClick={sendOutreach}>
-                  Open in WhatsApp
-                </a>
-                <a className="ghost" href={lineUrl(script.thai)} target="_blank" rel="noreferrer" onClick={sendOutreach}>
-                  Open in LINE
-                </a>
+                <button type="button" className="ghost" onClick={() => void sendWithVoice("whatsapp", script.thai)}>
+                  WhatsApp with voice
+                </button>
+                <button type="button" className="ghost" onClick={() => void sendWithVoice("line", script.thai)}>
+                  LINE with voice
+                </button>
                 <button type="button" className="ghost" onClick={download}>
                   Download voice note
                 </button>
@@ -526,9 +535,12 @@ function Desk() {
                           <button type="button" className="ghost" onClick={() => void copy(message.thai, message.id)}>
                             {copied === message.id ? "Copied" : "Copy"}
                           </button>
-                          <a className="ghost" href={whatsAppUrl(message.thai)} target="_blank" rel="noreferrer">
-                            Open in WhatsApp
-                          </a>
+                          <button type="button" className="ghost" onClick={() => void sendWithVoice("whatsapp", message.thai)}>
+                            WhatsApp with voice
+                          </button>
+                          <button type="button" className="ghost" onClick={() => void sendWithVoice("line", message.thai)}>
+                            LINE with voice
+                          </button>
                         </div>
                       ) : null}
                     </li>
@@ -564,9 +576,12 @@ function Desk() {
                       <button type="button" className="ghost" onClick={() => void copy(followUp.thai, "follow")}>
                         {copied === "follow" ? "Copied" : "Copy Thai message"}
                       </button>
-                      <a className="ghost" href={whatsAppUrl(followUp.thai)} target="_blank" rel="noreferrer">
-                        Open in WhatsApp
-                      </a>
+                      <button type="button" className="ghost" onClick={() => void sendWithVoice("whatsapp", followUp.thai)}>
+                        WhatsApp with voice
+                      </button>
+                      <button type="button" className="ghost" onClick={() => void sendWithVoice("line", followUp.thai)}>
+                        LINE with voice
+                      </button>
                       <button type="button" className="primary" onClick={sendFollowUp}>
                         Send confirmation
                       </button>

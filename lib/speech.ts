@@ -66,6 +66,33 @@ export function synthesizeDemoWav(text: string): Blob {
   return floatToWav(samples, sampleRate);
 }
 
+export async function shareVoiceNote(options: {
+  blob: Blob;
+  mimeType: string;
+  text: string;
+}): Promise<"shared" | "downloaded"> {
+  const extension = options.mimeType.includes("mpeg") ? "mp3" : "wav";
+  const file = new File([options.blob], `chiang-mai-voice-note.${extension}`, {
+    type: options.mimeType || "audio/wav",
+  });
+  const payload = { files: [file], text: options.text, title: "Thai voice note" };
+  const canShareFiles =
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function" &&
+    typeof navigator.canShare === "function" &&
+    navigator.canShare(payload);
+  if (canShareFiles) {
+    try {
+      await navigator.share(payload);
+      return "shared";
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return "shared";
+    }
+  }
+  downloadBlob(file, file.name);
+  return "downloaded";
+}
+
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
