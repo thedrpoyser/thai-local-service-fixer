@@ -181,6 +181,14 @@ a { color: var(--jade-deep); }
 }
 .segment button.on { background: white; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
 
+.errand-label { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.mic {
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+}
+.mic.on { background: var(--clay); color: white; border-color: var(--clay); }
 .custom { display: flex; flex-direction: column; gap: 0.55rem; }
 .custom label { font-weight: 600; }
 textarea, .address-grid input {

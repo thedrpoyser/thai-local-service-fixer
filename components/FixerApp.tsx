@@ -54,6 +54,8 @@ function Desk() {
   const [thread, setThread] = useState<ChatMessage[]>([]);
   const [replyDraft, setReplyDraft] = useState("");
   const [followUp, setFollowUp] = useState<Script | null>(null);
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef<BrowserSpeech | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrl = useRef<string | null>(null);
   const updateRef = useRef(tracker.updateRequest);
@@ -299,6 +301,74 @@ function Desk() {
     downloadBlob(audio.blob, `chiang-mai-voice-note.${extension}`);
   }
 
+  function toggleListen() {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const Recognition = speechRecognition();
+    if (!Recognition) {
+      void recordErrand();
+      return;
+    }
+    const recognition = new Recognition();
+    recognition.lang = "en-US";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.onresult = (event) => {
+      const said = Array.from(event.results)
+        .map((result) => result[0]?.transcript ?? "")
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (said) setCustomText(said.slice(0, 300));
+    };
+    recognition.onerror = () => {
+      setListening(false);
+      void recordErrand();
+    };
+    recognition.onend = () => setListening(false);
+    recognitionRef.current = recognition;
+    setListening(true);
+    setCustomError("");
+    recognition.start();
+  }
+
+  async function recordErrand() {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCustomError("This browser cannot hear the microphone. Type the errand instead.");
+      return;
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const recorder = new MediaRecorder(stream);
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) chunks.push(event.data);
+    };
+    setListening(true);
+    setCustomError("");
+    recorder.start();
+    window.setTimeout(() => {
+      if (recorder.state !== "inactive") recorder.stop();
+    }, 8000);
+    recorder.onstop = () => {
+      stream.getTracks().forEach((track) => track.stop());
+      setListening(false);
+      const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+      const body = new FormData();
+      body.set("audio", blob, "errand.webm");
+      void fetch("/api/transcribe", { method: "POST", body })
+        .then(async (response) => (response.ok ? response.json() : null))
+        .then((payload: { text?: string } | null) => {
+          const text = payload?.text?.trim();
+          if (text) setCustomText(text.slice(0, 300));
+          else setCustomError("Could not hear that. Try Speak again, or type the errand.");
+        })
+        .catch(() => setCustomError("Could not hear that. Try Speak again, or type the errand."));
+    };
+  }
+
   async function sendWithVoice(app: "whatsapp" | "line", text: string) {
     sendOutreach();
     const voice = audio ?? { blob: synthesizeDemoWav(text), mimeType: "audio/wav" };
@@ -344,7 +414,7 @@ function Desk() {
               <p className="kicker">Live call-up</p>
               <h1 className="display">Describe the errand.</h1>
               <p className="lead">
-                Type what you need in Chiang Mai. Exa looks it up live, then you get a polite Thai voice note to send.
+                Type or speak what you need in Chiang Mai. Exa looks it up live, then you get a polite Thai voice note to send.
               </p>
               <PolitenessControl value={politeness} onChange={setPoliteness} />
               <form
@@ -359,7 +429,12 @@ function Desk() {
                   void startErrand("custom", detail.slice(0, 80), detail);
                 }}
               >
-                <label htmlFor="errand">Your errand</label>
+                <div className="errand-label">
+                  <label htmlFor="errand">Your errand</label>
+                  <button type="button" className={listening ? "mic on" : "mic"} onClick={() => void toggleListen()}>
+                    {listening ? "Listening…" : "Speak"}
+                  </button>
+                </div>
                 <textarea
                   id="errand"
                   value={customText}
@@ -656,6 +731,28 @@ function PolitenessControl({ value, onChange }: { value: Politeness; onChange: (
       </div>
     </div>
   );
+}
+
+type SpeechChunk = { readonly 0?: { transcript: string } };
+type SpeechEvent = { readonly results: ArrayLike<SpeechChunk> };
+type BrowserSpeech = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: SpeechEvent) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+function speechRecognition(): (new () => BrowserSpeech) | null {
+  if (typeof window === "undefined") return null;
+  const host = window as Window & {
+    SpeechRecognition?: new () => BrowserSpeech;
+    webkitSpeechRecognition?: new () => BrowserSpeech;
+  };
+  return host.SpeechRecognition ?? host.webkitSpeechRecognition ?? null;
 }
 
 function ModeBanner({ result, searching }: { result: SearchResponse | null; searching: boolean }) {
