@@ -1,4 +1,5 @@
 import { providersFor, rulesFor } from "@/lib/catalog";
+import { limited, openDesk } from "@/lib/access";
 import { httpsUrl } from "@/lib/https";
 import type { CategoryId, Provider, SearchHighlight, SearchResponse } from "@/lib/types";
 import { connection } from "next/server";
@@ -13,22 +14,25 @@ type ExaHit = {
 };
 
 export async function POST(request: Request) {
+  const desk = openDesk(request);
+  const stop = limited(desk.ownerId, "search", 20, desk.headers);
+  if (stop) return stop;
   let body: { category?: string; query?: string };
   try {
     body = (await request.json()) as { category?: string; query?: string };
   } catch {
-    return Response.json({ error: "Expected JSON." }, { status: 400 });
+    return Response.json({ error: "Expected JSON." }, { status: 400, headers: desk.headers });
   }
 
   const category = normalizeCategory(body.category);
   const query = (body.query ?? "").trim().slice(0, 300);
   if (query.length < 3) {
-    return Response.json({ error: "Describe the errand in a few words." }, { status: 400 });
+    return Response.json({ error: "Describe the errand in a few words." }, { status: 400, headers: desk.headers });
   }
 
   const key = process.env.EXA_API_KEY;
   if (!key) {
-    return Response.json(demoPayload(category, false));
+    return Response.json(demoPayload(category, false), { headers: desk.headers });
   }
 
   try {
@@ -51,13 +55,13 @@ export async function POST(request: Request) {
     });
 
     if (!upstream.ok) {
-      return Response.json(demoPayload(category, true));
+      return Response.json(demoPayload(category, true), { headers: desk.headers });
     }
 
     const payload = (await upstream.json()) as { results?: ExaHit[] };
     const providers = mapExa(payload.results ?? [], category);
     if (providers.length === 0) {
-      return Response.json(demoPayload(category, true));
+      return Response.json(demoPayload(category, true), { headers: desk.headers });
     }
 
     const highlights = (payload.results ?? []).slice(0, 3).map(toHighlight);
@@ -68,9 +72,9 @@ export async function POST(request: Request) {
       rules: rulesFor(category),
       highlights,
     };
-    return Response.json(response);
+    return Response.json(response, { headers: desk.headers });
   } catch {
-    return Response.json(demoPayload(category, true));
+    return Response.json(demoPayload(category, true), { headers: desk.headers });
   }
 }
 

@@ -1,7 +1,7 @@
 import { ConvexHttpClient } from "convex/browser";
 import { anyApi } from "convex/server";
 import { connection } from "next/server";
-import { authorize } from "@/lib/access";
+import { limited, openDesk } from "@/lib/access";
 import { cleanThread } from "@/lib/thread";
 import type { RequestStatus } from "@/lib/types";
 
@@ -13,59 +13,63 @@ const STATUSES: RequestStatus[] = [
   "Confirmed",
 ];
 
-const PRIVATE = { "cache-control": "private, no-store" };
-
 export async function GET(request: Request) {
-  const gate = await authorize(request);
+  const desk = openDesk(request);
+  const stop = limited(desk.ownerId, "requests", 60, desk.headers);
+  if (stop) return stop;
   await connection();
-  return Response.json(await listFor(gate.ownerId), { headers: PRIVATE });
+  return Response.json(await listFor(desk.ownerId), { headers: desk.headers });
 }
 
 export async function POST(request: Request) {
-  const gate = await authorize(request);
+  const desk = openDesk(request);
+  const stop = limited(desk.ownerId, "requests", 60, desk.headers);
+  if (stop) return stop;
   const body = await readJson(request);
   const category = stringField(body, "category");
   const title = stringField(body, "title");
   if (!category || !title) {
-    return Response.json({ error: "Category and title are required." }, { status: 400, headers: PRIVATE });
+    return Response.json({ error: "Category and title are required." }, { status: 400, headers: desk.headers });
   }
 
   const client = convexClient();
   const secret = serverSecret();
-  if (!client || !secret) return Response.json({ mode: "local", requests: [] }, { headers: PRIVATE });
+  if (!client || !secret) return Response.json({ mode: "local", requests: [] }, { headers: desk.headers });
 
   try {
     const id = await client.action(anyApi.requests.create, {
       serverSecret: secret,
-      ownerId: gate.ownerId,
+      ownerId: desk.ownerId,
       category,
       title,
     });
-    const requests = await ownedList(client, secret, gate.ownerId);
-    return Response.json({ mode: "convex", id: String(id), requests }, { headers: PRIVATE });
+    const requests = await ownedList(client, secret, desk.ownerId);
+    return Response.json({ mode: "convex", id: String(id), requests }, { headers: desk.headers });
   } catch {
-    return Response.json({ mode: "local", fallback: true, requests: [] }, { headers: PRIVATE });
+    return Response.json({ mode: "local", fallback: true, requests: [] }, { headers: desk.headers });
   }
 }
 
 export async function PATCH(request: Request) {
-  const gate = await authorize(request);
+  const desk = openDesk(request);
+  const stop = limited(desk.ownerId, "requests", 60, desk.headers);
+  if (stop) return stop;
   const body = await readJson(request);
   const id = stringField(body, "id");
   const status = stringField(body, "status");
   if (!id || !isStatus(status)) {
-    return Response.json({ error: "A request id and status are required." }, { status: 400, headers: PRIVATE });
+    return Response.json({ error: "A request id and status are required." }, { status: 400, headers: desk.headers });
   }
 
   const client = convexClient();
   const secret = serverSecret();
-  if (!client || !secret) return Response.json({ mode: "local", requests: [] }, { headers: PRIVATE });
+  if (!client || !secret) return Response.json({ mode: "local", requests: [] }, { headers: desk.headers });
 
   try {
     const thread = cleanThread(body.thread);
     const updated = await client.action(anyApi.requests.update, {
       serverSecret: secret,
-      ownerId: gate.ownerId,
+      ownerId: desk.ownerId,
       id,
       status,
       provider: stringField(body, "provider") || undefined,
@@ -73,12 +77,12 @@ export async function PATCH(request: Request) {
       ...(thread ? { thread } : {}),
     });
     if (!updated) {
-      return Response.json({ error: "Not found" }, { status: 404, headers: PRIVATE });
+      return Response.json({ error: "Not found" }, { status: 404, headers: desk.headers });
     }
-    const requests = await ownedList(client, secret, gate.ownerId);
-    return Response.json({ mode: "convex", requests }, { headers: PRIVATE });
+    const requests = await ownedList(client, secret, desk.ownerId);
+    return Response.json({ mode: "convex", requests }, { headers: desk.headers });
   } catch {
-    return Response.json({ mode: "local", fallback: true, requests: [] }, { headers: PRIVATE });
+    return Response.json({ mode: "local", fallback: true, requests: [] }, { headers: desk.headers });
   }
 }
 
