@@ -1,9 +1,9 @@
-import { authorize } from "@/lib/access";
+import { allowPublic } from "@/lib/access";
 import { connection } from "next/server";
 
 export async function GET(request: Request) {
-  const gate = await authorize(request, "status", 60);
-  if (gate instanceof Response) return gate;
+  const limited = await allowPublic(request, "status", 60);
+  if (limited) return limited;
   await connection();
   return Response.json({
     exa: Boolean(process.env.EXA_API_KEY),

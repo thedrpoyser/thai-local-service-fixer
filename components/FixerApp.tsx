@@ -332,11 +332,38 @@ function Desk() {
 
           {step === 1 ? (
             <section>
-              <p className="kicker">Step 1 · three minutes on stage</p>
+              <p className="kicker">Live call-up</p>
               <h1 className="display">Describe the errand.</h1>
               <p className="lead">
-                Pick a Chiang Mai desk. You get a shortlist, the current rules, and a polite Thai voice note you can send on WhatsApp or LINE.
+                Type what you need in Chiang Mai. Exa looks it up live, then you get a polite Thai voice note to send.
               </p>
+              <PolitenessControl value={politeness} onChange={setPoliteness} />
+              <form
+                className="custom"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const detail = customText.trim();
+                  if (detail.length < 4) {
+                    setCustomError("Add a few words so the search knows what to look up.");
+                    return;
+                  }
+                  void startErrand("custom", detail.slice(0, 80), detail);
+                }}
+              >
+                <label htmlFor="errand">Your errand</label>
+                <textarea
+                  id="errand"
+                  value={customText}
+                  maxLength={300}
+                  placeholder="Where can I find a scooter to leave Chiang Mai for 3 days at the best price?"
+                  onChange={(event) => setCustomText(event.target.value)}
+                />
+                {customError ? <p className="form-error">{customError}</p> : null}
+                <button className="primary" type="submit">
+                  Search live
+                </button>
+              </form>
+              <p className="kicker examples">Or start from an example</p>
               <div className="presets">
                 {PRESETS.map((preset) => (
                   <button key={preset.id} type="button" className={`preset ${preset.id}`} onClick={() => void startErrand(preset.id, preset.request, preset.request)}>
@@ -346,31 +373,6 @@ function Desk() {
                   </button>
                 ))}
               </div>
-              <PolitenessControl value={politeness} onChange={setPoliteness} />
-              <form
-                className="custom"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const detail = customText.trim();
-                  if (detail.length < 4) {
-                    setCustomError("Add a few words so the note knows what to ask for.");
-                    return;
-                  }
-                  void startErrand("custom", detail.slice(0, 80), detail);
-                }}
-              >
-                <label htmlFor="errand">Or describe your own errand</label>
-                <textarea
-                  id="errand"
-                  value={customText}
-                  placeholder="Pay the electricity bill at the Nimman condo, or find someone to translate a lease."
-                  onChange={(event) => setCustomText(event.target.value)}
-                />
-                {customError ? <p className="form-error">{customError}</p> : null}
-                <button className="primary" type="submit">
-                  Find vetted matches
-                </button>
-              </form>
             </section>
           ) : null}
 

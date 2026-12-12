@@ -1,4 +1,4 @@
-import { authorize } from "@/lib/access";
+import { allowPublic } from "@/lib/access";
 import { connection } from "next/server";
 
 const MALE_VOICE = "JBFqnCBsd6RMkjVDRZzb";
@@ -6,8 +6,8 @@ const FEMALE_VOICE = "21m00Tcm4TlvDq8ikWAM";
 const MAX_CHARS = 700;
 
 export async function POST(request: Request) {
-  const gate = await authorize(request, "voice", 12);
-  if (gate instanceof Response) return gate;
+  const limited = await allowPublic(request, "voice", 8);
+  if (limited) return limited;
 
   let body: { text?: string; politeness?: string };
   try {
@@ -72,8 +72,8 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const gate = await authorize(request, "voice", 12);
-  if (gate instanceof Response) return gate;
+  const limited = await allowPublic(request, "voice", 8);
+  if (limited) return limited;
   await connection();
   return Response.json({
     ok: true,

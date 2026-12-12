@@ -1,5 +1,5 @@
 import { providersFor, rulesFor } from "@/lib/catalog";
-import { authorize } from "@/lib/access";
+import { allowPublic } from "@/lib/access";
 import { httpsUrl } from "@/lib/https";
 import type { CategoryId, Provider, SearchHighlight, SearchResponse } from "@/lib/types";
 import { connection } from "next/server";
@@ -14,8 +14,8 @@ type ExaHit = {
 };
 
 export async function POST(request: Request) {
-  const gate = await authorize(request, "search", 30);
-  if (gate instanceof Response) return gate;
+  const limited = await allowPublic(request, "search", 20);
+  if (limited) return limited;
 
   let body: { category?: string; query?: string };
   try {
@@ -25,9 +25,9 @@ export async function POST(request: Request) {
   }
 
   const category = normalizeCategory(body.category);
-  const query = (body.query ?? "").trim();
-  if (!query) {
-    return Response.json({ error: "Describe the errand to search." }, { status: 400 });
+  const query = (body.query ?? "").trim().slice(0, 300);
+  if (query.length < 3) {
+    return Response.json({ error: "Describe the errand in a few words." }, { status: 400 });
   }
 
   const key = process.env.EXA_API_KEY;
@@ -79,8 +79,8 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const gate = await authorize(request, "search", 30);
-  if (gate instanceof Response) return gate;
+  const limited = await allowPublic(request, "search", 20);
+  if (limited) return limited;
   await connection();
   return Response.json({
     ok: true,
