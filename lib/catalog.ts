@@ -168,7 +168,9 @@ export function providersFor(category: CategoryId): Provider[] {
 }
 
 export function searchQueryFor(category: CategoryId, customText: string): string {
-  if (category === "custom") return `${customText.trim()} Chiang Mai Thailand`;
+  if (category === "custom") {
+    return `${customText.trim()} Chiang Mai business contact phone LINE or WhatsApp address`;
+  }
   return PRESETS.find((preset) => preset.id === category)?.searchQuery ?? `${customText} Chiang Mai`;
 }
 

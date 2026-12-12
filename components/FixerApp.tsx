@@ -468,7 +468,7 @@ function Desk() {
               <h1 className="display">{title}</h1>
               <ModeBanner result={result} searching={searching} />
               {searching ? <div className="skeleton" aria-hidden="true" /> : null}
-              {result ? (
+              {result && !(result.signInForLive && result.providers.length < 2) ? (
                 <div className="match-layout">
                   <div className="matches">
                     {result.providers.map((item, index) => (
@@ -767,7 +767,7 @@ function PasscodeUnlock() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ code: value }),
     });
-    setNote(response.ok ? "Live search is unlocked on this browser." : "That passcode did not unlock live search.");
+    setNote(response.ok ? "Live search is unlocked. Press Search live again." : "That passcode did not unlock live search.");
     setCode("");
   }
 

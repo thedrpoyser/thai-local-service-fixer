@@ -114,6 +114,7 @@ function mapExa(results: ExaHit[], category: CategoryId): Provider[] {
       area: "Chiang Mai",
       hours: "Confirm on the listing",
       price: "Confirm when you message them",
+      phone: phoneFrom(snippet),
       url: httpsUrl(hit.url) ?? undefined,
       why: snippet || "Live result from Exa. Open the listing before you go.",
       tags: ["Live", "Exa"],
@@ -130,6 +131,11 @@ function toHighlight(hit: ExaHit): SearchHighlight {
     url: httpsUrl(hit.url) ?? "",
     text: snippetOf(hit),
   };
+}
+
+function phoneFrom(text: string): string | undefined {
+  const match = text.match(/(?:\+66|0)[\d\s()-]{8,16}/);
+  return match?.[0].replace(/\s+/g, " ").trim();
 }
 
 function snippetOf(hit: ExaHit): string {
