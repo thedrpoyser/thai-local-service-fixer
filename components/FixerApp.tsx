@@ -499,7 +499,7 @@ function Desk() {
                         <div className="row-actions">
                           {item.phone ? <a href={`tel:${item.phone.replace(/\s/g, "")}`}>{item.phone}</a> : null}
                           {httpsUrl(item.url) ? (
-                            <a href={httpsUrl(item.url) ?? undefined} target="_blank" rel="noreferrer">
+                            <a href={httpsUrl(item.url) ?? undefined} target="_blank" rel="noreferrer" referrerPolicy="no-referrer">
                               Listing
                             </a>
                           ) : null}
@@ -526,7 +526,7 @@ function Desk() {
                         {result.highlights.map((item) => (
                           <p key={item.url || item.title}>
                             {httpsUrl(item.url) ? (
-                              <a href={httpsUrl(item.url) ?? undefined} target="_blank" rel="noreferrer">
+                              <a href={httpsUrl(item.url) ?? undefined} target="_blank" rel="noreferrer" referrerPolicy="no-referrer">
                                 {item.title}
                               </a>
                             ) : (
@@ -760,14 +760,6 @@ function speechRecognition(): (new () => BrowserSpeech) | null {
 function PasscodeUnlock() {
   const [code, setCode] = useState("");
   const [note, setNote] = useState("");
-
-  useEffect(() => {
-    const marker = "#demo=";
-    if (!window.location.hash.startsWith(marker)) return;
-    const fromLink = decodeURIComponent(window.location.hash.slice(marker.length));
-    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
-    if (fromLink) void unlock(fromLink);
-  }, []);
 
   async function unlock(value: string) {
     const response = await fetch("/api/demo-access", {

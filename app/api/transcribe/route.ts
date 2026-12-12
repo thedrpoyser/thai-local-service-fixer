@@ -1,4 +1,4 @@
-import { allowPaid, clientAddress, limited } from "@/lib/access";
+import { allowPaid, limited } from "@/lib/access";
 
 const MAX_BYTES = 1_500_000;
 
@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   if (!access.ok) {
     return Response.json({ text: "", mode: "demo", signInForLive: true }, { headers });
   }
-  const stop = limited(clientAddress(request), "transcribe", 3, headers);
+  const stop = limited(request, "transcribe", 3, 12, headers);
   if (stop) return stop;
 
   let form: FormData;

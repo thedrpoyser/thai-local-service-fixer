@@ -71,17 +71,43 @@ export function openDesk(request: Request): { ownerId: string; headers: Headers 
 }
 
 export function clientAddress(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
-  const address = forwarded || request.headers.get("x-real-ip")?.trim() || "unknown";
-  return address.slice(0, 80);
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",") ?? [];
+  const candidates = [
+    ...forwarded,
+    request.headers.get("x-real-ip") ?? "",
+    request.headers.get("cf-connecting-ip") ?? "",
+  ];
+  for (const candidate of candidates) {
+    const address = candidate.trim();
+    if (isIp(address)) return address.slice(0, 80);
+  }
+  return "unknown";
 }
 
-export function limited(caller: string, bucket: string, limit: number, headers: Headers): Response | null {
-  if (take(`${bucket}:${caller}`, limit, 10 * 60 * 1000)) return null;
+export function limited(
+  request: Request,
+  bucket: string,
+  perAddress: number,
+  globalCap: number,
+  headers: Headers,
+  windowMs = 10 * 60 * 1000,
+): Response | null {
+  const address = clientAddress(request);
+  const addressOk = take(`${bucket}:ip:${address}`, perAddress, windowMs);
+  const globalOk = take(`${bucket}:global`, globalCap, windowMs);
+  if (addressOk && globalOk) return null;
   return Response.json(
     { error: "Too many requests. Wait a few minutes and try again." },
     { status: 429, headers },
   );
+}
+
+function isIp(value: string): boolean {
+  if (!value || value.length > 80) return false;
+  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(value)) {
+    return value.split(".").every((part) => Number(part) <= 255);
+  }
+  return /^[0-9a-fA-F:]+$/.test(value) && value.includes(":");
 }
 
 function readCookie(header: string | null): string | null {

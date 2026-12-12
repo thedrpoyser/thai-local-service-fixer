@@ -1,5 +1,5 @@
 import { providersFor, rulesFor } from "@/lib/catalog";
-import { allowPaid, clientAddress, limited } from "@/lib/access";
+import { allowPaid, limited } from "@/lib/access";
 import { httpsUrl } from "@/lib/https";
 import type { CategoryId, Provider, SearchHighlight, SearchResponse } from "@/lib/types";
 import { connection } from "next/server";
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const access = await allowPaid(request);
   const headers = access.headers;
   if (access.ok) {
-    const stop = limited(clientAddress(request), "search", 6, headers);
+    const stop = limited(request, "search", 4, 24, headers);
     if (stop) return stop;
   }
   let body: { category?: string; query?: string };

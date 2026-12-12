@@ -1,4 +1,4 @@
-import { allowPaid, clientAddress, limited } from "@/lib/access";
+import { allowPaid, limited } from "@/lib/access";
 import { connection } from "next/server";
 
 const MALE_VOICE = "JBFqnCBsd6RMkjVDRZzb";
@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   const access = await allowPaid(request);
   const headers = access.headers;
   if (access.ok) {
-    const stop = limited(clientAddress(request), "voice", 4, headers);
+    const stop = limited(request, "voice", 3, 16, headers);
     if (stop) return stop;
   }
   let body: { text?: string; politeness?: string };

@@ -40,7 +40,7 @@ export function AddressCard({
           <button type="button" className="ghost" onClick={onCopy}>
             {copied ? "Copied" : "Copy Thai address"}
           </button>
-          <a className="ghost" href={mapsUrl(draft)} target="_blank" rel="noreferrer">
+          <a className="ghost" href={mapsUrl(draft)} target="_blank" rel="noreferrer" referrerPolicy="no-referrer">
             Open in Maps
           </a>
         </div>

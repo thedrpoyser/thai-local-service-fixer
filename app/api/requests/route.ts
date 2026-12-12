@@ -1,7 +1,7 @@
 import { ConvexHttpClient } from "convex/browser";
 import { anyApi } from "convex/server";
 import { connection } from "next/server";
-import { clientAddress, limited, openDesk } from "@/lib/access";
+import { limited, openDesk } from "@/lib/access";
 import { cleanThread } from "@/lib/thread";
 import type { RequestStatus } from "@/lib/types";
 
@@ -15,7 +15,7 @@ const STATUSES: RequestStatus[] = [
 
 export async function GET(request: Request) {
   const desk = openDesk(request);
-  const stop = limited(clientAddress(request), "requests", 30, desk.headers);
+  const stop = limited(request, "requests", 20, 80, desk.headers);
   if (stop) return stop;
   await connection();
   return Response.json(await listFor(desk.ownerId), { headers: desk.headers });
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const desk = openDesk(request);
-  const stop = limited(clientAddress(request), "requests", 30, desk.headers);
+  const stop = limited(request, "requests", 20, 80, desk.headers);
   if (stop) return stop;
   const body = await readJson(request);
   const category = stringField(body, "category", 40);
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   const desk = openDesk(request);
-  const stop = limited(clientAddress(request), "requests", 30, desk.headers);
+  const stop = limited(request, "requests", 20, 80, desk.headers);
   if (stop) return stop;
   const body = await readJson(request);
   const id = stringField(body, "id");
