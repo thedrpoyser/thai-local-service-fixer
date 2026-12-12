@@ -29,11 +29,12 @@ export const listRows = internalQueryGeneric({
   handler: async (ctx, args) => {
     assertServer(args.serverSecret);
     if (!args.ownerId) throw new Error("Unauthorized");
-    return await ctx.db
+    const rows = await ctx.db
       .query("requests")
       .withIndex("by_owner", (q) => q.eq("ownerId", args.ownerId))
       .order("desc")
       .take(20);
+    return rows.filter((row) => row.ownerId === args.ownerId);
   },
 });
 
@@ -70,6 +71,7 @@ export const patchRow = internalMutationGeneric({
   },
   handler: async (ctx, args) => {
     assertServer(args.serverSecret);
+    if (!args.ownerId) throw new Error("Unauthorized");
     const existing = await ctx.db.get(args.id);
     if (!existing || existing.ownerId !== args.ownerId) return null;
     await ctx.db.patch(args.id, {
@@ -90,7 +92,12 @@ export const list = actionGeneric({
   args: { serverSecret: v.string(), ownerId: v.string() },
   handler: async (ctx, args) => {
     assertServer(args.serverSecret);
-    return await ctx.runQuery(listRowsRef, args);
+    if (!args.ownerId) throw new Error("Unauthorized");
+    const rows: Array<{ ownerId: string }> = await ctx.runQuery(listRowsRef, {
+      serverSecret: args.serverSecret,
+      ownerId: args.ownerId,
+    });
+    return rows.filter((row) => row.ownerId === args.ownerId);
   },
 });
 
@@ -118,6 +125,14 @@ export const update = actionGeneric({
   },
   handler: async (ctx, args) => {
     assertServer(args.serverSecret);
-    return await ctx.runMutation(patchRowRef, args);
+    if (!args.ownerId) throw new Error("Unauthorized");
+    return await ctx.runMutation(patchRowRef, {
+      serverSecret: args.serverSecret,
+      ownerId: args.ownerId,
+      id: args.id,
+      status: args.status,
+      provider: args.provider,
+      thaiMessage: args.thaiMessage,
+    });
   },
 });
