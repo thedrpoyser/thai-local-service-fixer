@@ -63,7 +63,7 @@ function ServerOrLocalTracker({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!serverOn) return;
-    const timer = window.setInterval(() => void refresh(), 5000);
+    const timer = window.setInterval(() => void refresh(), 15000);
     return () => window.clearInterval(timer);
   }, [serverOn, refresh]);
 
