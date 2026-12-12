@@ -62,13 +62,6 @@ function Desk() {
   updateRef.current = tracker.updateRequest;
 
   useEffect(() => {
-    void fetch("/api/status")
-      .then((response) => response.json())
-      .then((payload: Services) => setServices(payload))
-      .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
     return () => {
       stopSpeaking();
       if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
@@ -432,9 +425,10 @@ function Desk() {
                 <div className="errand-label">
                   <label htmlFor="errand">Your errand</label>
                   <button type="button" className={listening ? "mic on" : "mic"} onClick={() => void toggleListen()}>
-                    {listening ? "Listening…" : "Speak"}
-                  </button>
-                </div>
+                  {listening ? "Listening…" : "Speak"}
+                </button>
+              </div>
+              <p className="quiet">Speaking and the Thai voice note are processed by the voice service when that key is connected.</p>
                 <textarea
                   id="errand"
                   value={customText}

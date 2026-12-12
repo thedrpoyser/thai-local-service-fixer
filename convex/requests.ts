@@ -60,8 +60,8 @@ export const insertRow = internalMutationGeneric({
     const now = Date.now();
     return await ctx.db.insert("requests", {
       ownerId: args.ownerId,
-      category: args.category,
-      title: args.title,
+      category: args.category.slice(0, 40),
+      title: args.title.slice(0, 120),
       status: "Searching",
       createdAt: now,
       updatedAt: now,
@@ -94,8 +94,8 @@ export const patchRow = internalMutationGeneric({
     }));
     await ctx.db.patch(args.id, {
       status: args.status,
-      provider: args.provider ?? existing.provider,
-      thaiMessage: args.thaiMessage ?? existing.thaiMessage,
+      provider: (args.provider ?? existing.provider)?.slice(0, 120),
+      thaiMessage: (args.thaiMessage ?? existing.thaiMessage)?.slice(0, 700),
       thread: thread ?? existing.thread,
       updatedAt: Date.now(),
     });

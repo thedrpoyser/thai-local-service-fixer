@@ -26,8 +26,8 @@ export async function POST(request: Request) {
   const stop = limited(desk.ownerId, "requests", 60, desk.headers);
   if (stop) return stop;
   const body = await readJson(request);
-  const category = stringField(body, "category");
-  const title = stringField(body, "title");
+  const category = stringField(body, "category", 40);
+  const title = stringField(body, "title", 120);
   if (!category || !title) {
     return Response.json({ error: "Category and title are required." }, { status: 400, headers: desk.headers });
   }
@@ -72,8 +72,8 @@ export async function PATCH(request: Request) {
       ownerId: desk.ownerId,
       id,
       status,
-      provider: stringField(body, "provider") || undefined,
-      thaiMessage: stringField(body, "thaiMessage") || undefined,
+      provider: stringField(body, "provider", 120) || undefined,
+      thaiMessage: stringField(body, "thaiMessage", 700) || undefined,
       ...(thread ? { thread } : {}),
     });
     if (!updated) {
@@ -136,9 +136,9 @@ async function readJson(request: Request): Promise<Record<string, unknown>> {
   return {};
 }
 
-function stringField(body: Record<string, unknown>, key: string): string {
+function stringField(body: Record<string, unknown>, key: string, max = 120): string {
   const value = body[key];
-  return typeof value === "string" ? value.trim() : "";
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
 function isStatus(value: string): value is RequestStatus {
