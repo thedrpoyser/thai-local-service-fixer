@@ -181,6 +181,9 @@ a { color: var(--jade-deep); }
 }
 .segment button.on { background: white; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
 
+.passcode { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin: 0.2rem 0 0.8rem; }
+.passcode label { color: var(--muted); font-size: 0.85rem; }
+.passcode input { width: 10rem; border: 1px solid var(--line); border-radius: 999px; padding: 0.4rem 0.75rem; background: white; }
 .errand-label { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
 .mic {
   border: 1px solid var(--line);

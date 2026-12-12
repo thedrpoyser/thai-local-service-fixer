@@ -416,6 +416,7 @@ function Desk() {
               <p className="lead">
                 Type or speak what you need in Chiang Mai. Exa looks it up live, then you get a polite Thai voice note to send.
               </p>
+              <PasscodeUnlock />
               <PolitenessControl value={politeness} onChange={setPoliteness} />
               <form
                 className="custom"
@@ -575,7 +576,7 @@ function Desk() {
               <p className="quiet">
                 {audio?.mode === "live"
                   ? "WhatsApp and LINE open with this voice note attached."
-                  : "Sign in for a live ElevenLabs voice note. This playback uses the free browser voice, and WhatsApp or LINE still attach that recording."}
+                  : "Enter the demo passcode for a live ElevenLabs voice note. This playback uses the free browser voice, and WhatsApp or LINE still attach that recording."}
               </p>
               <div className="actions">
                 <button type="button" className="ghost" onClick={() => void copy(script.thai, "thai")}>
@@ -756,12 +757,59 @@ function speechRecognition(): (new () => BrowserSpeech) | null {
   return host.SpeechRecognition ?? host.webkitSpeechRecognition ?? null;
 }
 
+function PasscodeUnlock() {
+  const [code, setCode] = useState("");
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const fromLink = params.get("demo");
+    if (!fromLink) return;
+    params.delete("demo");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    void unlock(fromLink);
+  }, []);
+
+  async function unlock(value: string) {
+    const response = await fetch("/api/demo-access", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: value }),
+    });
+    setNote(response.ok ? "Live search is unlocked on this browser." : "That passcode did not unlock live search.");
+    setCode("");
+  }
+
+  return (
+    <form
+      className="passcode"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (code.trim()) void unlock(code.trim());
+      }}
+    >
+      <label htmlFor="demo-pass">Demo passcode</label>
+      <input
+        id="demo-pass"
+        value={code}
+        autoComplete="off"
+        onChange={(event) => setCode(event.target.value)}
+      />
+      <button className="ghost" type="submit">
+        Unlock
+      </button>
+      {note ? <p className="quiet">{note}</p> : null}
+    </form>
+  );
+}
+
 function ModeBanner({ result, searching }: { result: SearchResponse | null; searching: boolean }) {
   if (searching) return <p className="banner">Checking Chiang Mai matches…</p>;
   if (!result) return null;
   if (result.mode === "live") return <p className="banner live">Live · Exa. Confirm hours and prices on the listing.</p>;
   if (result.signInForLive) {
-    return <p className="banner">Sign in to search live with Exa. This is the free desk list.</p>;
+    return <p className="banner">Enter the demo passcode for live Exa. This is the free desk list.</p>;
   }
   if (result.fallback) return <p className="banner">Exa did not answer, so this is the curated Chiang Mai desk.</p>;
   return <p className="banner">Demo · curated Chiang Mai shortlist. Add an Exa key for a live search.</p>;

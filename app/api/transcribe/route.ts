@@ -1,14 +1,14 @@
-import { limited, paidCaller } from "@/lib/access";
+import { allowPaid, limited } from "@/lib/access";
 
 const MAX_BYTES = 1_500_000;
 
 export async function POST(request: Request) {
-  const caller = await paidCaller(request);
-  const headers = new Headers({ "cache-control": "private, no-store" });
-  if (!caller) {
+  const access = await allowPaid(request);
+  const headers = access.headers;
+  if (!access.ok) {
     return Response.json({ text: "", mode: "demo", signInForLive: true }, { headers });
   }
-  const stop = limited(caller, "transcribe", 8, headers);
+  const stop = limited(access.id, "transcribe", 4, headers);
   if (stop) return stop;
 
   let form: FormData;

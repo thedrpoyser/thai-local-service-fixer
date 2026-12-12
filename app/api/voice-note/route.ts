@@ -1,4 +1,4 @@
-import { limited, paidCaller } from "@/lib/access";
+import { allowPaid, limited } from "@/lib/access";
 import { connection } from "next/server";
 
 const MALE_VOICE = "JBFqnCBsd6RMkjVDRZzb";
@@ -6,10 +6,10 @@ const FEMALE_VOICE = "21m00Tcm4TlvDq8ikWAM";
 const MAX_CHARS = 700;
 
 export async function POST(request: Request) {
-  const caller = await paidCaller(request);
-  const headers = new Headers({ "cache-control": "private, no-store" });
-  if (caller) {
-    const stop = limited(caller, "voice", 10, headers);
+  const access = await allowPaid(request);
+  const headers = access.headers;
+  if (access.ok) {
+    const stop = limited(access.id, "voice", 4, headers);
     if (stop) return stop;
   }
   let body: { text?: string; politeness?: string };
@@ -24,9 +24,9 @@ export async function POST(request: Request) {
     return Response.json({ error: "Give a short Thai note to read." }, { status: 400, headers });
   }
 
-  const key = caller ? process.env.ELEVENLABS_API_KEY : undefined;
+  const key = access.ok ? process.env.ELEVENLABS_API_KEY : undefined;
   if (!key) {
-    return Response.json({ ...demoVoice(false), signInForLive: !caller }, { headers });
+    return Response.json({ ...demoVoice(false), signInForLive: !access.ok }, { headers });
   }
 
   const voiceId =
