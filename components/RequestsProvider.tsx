@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { isRequestStatus, type RequestRecord, type RequestStatus } from "@/lib/types";
+import { cleanThread } from "@/lib/thread";
+import { isRequestStatus, type ChatMessage, type RequestRecord, type RequestStatus } from "@/lib/types";
 
 const STORAGE_KEY = "tlsf-requests-v1";
 
@@ -10,6 +11,7 @@ type UpdateInput = {
   status: RequestStatus;
   provider?: string;
   thaiMessage?: string;
+  thread?: ChatMessage[];
 };
 
 type Tracker = {
@@ -172,6 +174,7 @@ function useLocalTracker(): Tracker {
               status: input.status,
               provider: input.provider ?? record.provider,
               thaiMessage: input.thaiMessage ?? record.thaiMessage,
+              thread: input.thread ?? record.thread,
               updatedAt: Date.now(),
             }
           : record,
@@ -185,14 +188,23 @@ function useLocalTracker(): Tracker {
   );
 }
 
+function normalizeStatus(value: unknown): RequestStatus | null {
+  if (value === "Voice Note Ready") return "Provider Matched";
+  if (value === "Sent") return "Outreach Sent";
+  if (value === "Resolved") return "Confirmed";
+  return isRequestStatus(value) ? value : null;
+}
+
 function isRecord(value: unknown): value is RequestRecord {
   if (!value || typeof value !== "object") return false;
-  const record = value as Partial<RequestRecord>;
+  const record = value as Partial<RequestRecord> & { status?: unknown };
+  const status = normalizeStatus(record.status);
+  if (!status) return false;
+  record.status = status;
   return (
     typeof record.id === "string" &&
     typeof record.category === "string" &&
     typeof record.title === "string" &&
-    isRequestStatus(record.status) &&
     typeof record.createdAt === "number" &&
     typeof record.updatedAt === "number"
   );
@@ -204,17 +216,20 @@ function asRecords(value: unknown): RequestRecord[] {
     if (!item || typeof item !== "object") return [];
     const doc = item as Record<string, unknown>;
     if (typeof doc._id !== "string" || typeof doc.title !== "string" || typeof doc.category !== "string") return [];
-    if (!isRequestStatus(doc.status)) return [];
+    const status = normalizeStatus(doc.status);
+    if (!status) return [];
     const record: RequestRecord = {
       id: doc._id,
       category: doc.category,
       title: doc.title,
-      status: doc.status,
+      status,
       createdAt: typeof doc.createdAt === "number" ? doc.createdAt : Date.now(),
       updatedAt: typeof doc.updatedAt === "number" ? doc.updatedAt : Date.now(),
     };
     if (typeof doc.provider === "string") record.provider = doc.provider;
     if (typeof doc.thaiMessage === "string") record.thaiMessage = doc.thaiMessage;
+    const thread = cleanThread(doc.thread);
+    if (thread && thread.length > 0) record.thread = thread;
     return [record];
   });
 }

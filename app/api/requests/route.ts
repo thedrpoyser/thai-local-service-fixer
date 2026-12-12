@@ -2,14 +2,15 @@ import { ConvexHttpClient } from "convex/browser";
 import { anyApi } from "convex/server";
 import { connection } from "next/server";
 import { authorize } from "@/lib/access";
+import { cleanThread } from "@/lib/thread";
 import type { RequestStatus } from "@/lib/types";
 
 const STATUSES: RequestStatus[] = [
   "Searching",
   "Provider Matched",
-  "Voice Note Ready",
-  "Sent",
-  "Resolved",
+  "Outreach Sent",
+  "Provider Replied",
+  "Confirmed",
 ];
 
 const PRIVATE = { "cache-control": "private, no-store" };
@@ -64,6 +65,7 @@ export async function PATCH(request: Request) {
   if (!client || !secret) return Response.json({ mode: "local", requests: [] }, { headers: PRIVATE });
 
   try {
+    const thread = cleanThread(body.thread);
     const updated = await client.action(anyApi.requests.update, {
       serverSecret: secret,
       ownerId: gate.ownerId,
@@ -71,6 +73,7 @@ export async function PATCH(request: Request) {
       status,
       provider: stringField(body, "provider") || undefined,
       thaiMessage: stringField(body, "thaiMessage") || undefined,
+      ...(thread ? { thread } : {}),
     });
     if (!updated) {
       return Response.json({ error: "Not found" }, { status: 404, headers: PRIVATE });

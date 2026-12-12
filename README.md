@@ -4,11 +4,11 @@ A web app for travelers, digital nomads, and expats in Chiang Mai who need help 
 
 It is a three-step desk:
 
-1. **Describe the errand.** One-click presets for a 90-day check-in, urgent AC repair, a trusted scooter rental, and an English-friendly clinic, plus a custom request and a `ครับ (khrap)` / `ค่ะ (kha)` particle.
+1. **Describe the errand.** The first preset is the 3-minute demo: a 3-day scooter to ride Pai, Doi Inthanon, or the Samoeng Loop. The other presets cover a 90-day check-in, urgent AC repair, and an English-friendly clinic, plus a custom request and a `ครับ (khrap)` / `ค่ะ (kha)` particle.
 2. **Vetted matches and current rules.** `/api/search-providers` calls Exa when `EXA_API_KEY` is set. Otherwise it serves a curated Chiang Mai shortlist and labels the screen Demo.
 3. **Polite Thai voice note.** `/api/voice-note` calls ElevenLabs (`eleven_multilingual_v2`) when `ELEVENLABS_API_KEY` is set and returns a playable MP3. Without a key, Play uses the browser Thai voice and Download saves a synthesized demo note. Copy, WhatsApp (`wa.me`), LINE, and a Thai address card sit beside the note.
 
-The request tracker follows `Searching → Provider Matched → Voice Note Ready → Sent → Resolved`. The server saves that log to Convex when `CONVEX_URL` and `CONVEX_SERVER_SECRET` are set. Each signed-in person only sees their own errands. The browser never talks to Convex directly. Otherwise the log stays in this browser.
+The request tracker follows `Searching → Provider Matched → Outreach Sent → Provider Replied → Confirmed`. Step 3 keeps a WhatsApp-style thread on that person’s request: the Thai voice note you send, the shop’s reply, and the next polite follow-up. The server saves that log to Convex when `CONVEX_URL` and `CONVEX_SERVER_SECRET` are set. Each signed-in person only sees their own errands. The browser never talks to Convex directly. Otherwise the log stays in this browser.
 
 ## Quickstart
 

@@ -8,8 +8,9 @@ import { formatThaiAddress, lineUrl, whatsAppUrl } from "@/lib/address";
 import { httpsUrl } from "@/lib/https";
 import { PRESETS, providersFor, rulesFor, searchQueryFor } from "@/lib/catalog";
 import { scriptFor } from "@/lib/messages";
+import { followUpFor, shopReplyFrom, SHOP_REPLY } from "@/lib/thread";
 import { base64ToBlob, downloadBlob, speakThai, stopSpeaking, synthesizeDemoWav } from "@/lib/speech";
-import type { CategoryId, Politeness, Provider, Script, SearchResponse, ThaiAddress } from "@/lib/types";
+import type { CategoryId, ChatMessage, Politeness, Provider, Script, SearchResponse, ThaiAddress } from "@/lib/types";
 
 type Step = 1 | 2 | 3;
 
@@ -50,6 +51,9 @@ function Desk() {
   const [playing, setPlaying] = useState(false);
   const [copied, setCopied] = useState("");
   const [address, setAddress] = useState<ThaiAddress | null>(null);
+  const [thread, setThread] = useState<ChatMessage[]>([]);
+  const [replyDraft, setReplyDraft] = useState("");
+  const [followUp, setFollowUp] = useState<Script | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrl = useRef<string | null>(null);
   const updateRef = useRef(tracker.updateRequest);
@@ -75,14 +79,6 @@ function Desk() {
     const demo = synthesizeDemoWav(nextScript.thai);
     setScript(nextScript);
     setAudio({ mode: "demo", blob: demo, mimeType: "audio/wav" });
-    if (requestId) {
-      void updateRef.current({
-        id: requestId,
-        status: "Voice Note Ready",
-        provider: provider.name,
-        thaiMessage: nextScript.thai,
-      });
-    }
 
     let cancelled = false;
     void fetch("/api/voice-note", {
@@ -173,7 +169,80 @@ function Desk() {
     setAudio(null);
     setRequestId(null);
     setAddress(null);
+    setThread([]);
+    setReplyDraft("");
+    setFollowUp(null);
     setPlaying(false);
+  }
+
+  function remember(nextThread: ChatMessage[], status: "Outreach Sent" | "Provider Replied" | "Confirmed", message?: string) {
+    setThread(nextThread);
+    if (!requestId || !provider) return;
+    void tracker.updateRequest({
+      id: requestId,
+      status,
+      provider: provider.name,
+      thaiMessage: message,
+      thread: nextThread,
+    });
+  }
+
+  function sendOutreach() {
+    if (!script || thread.some((message) => message.role === "assistant" && message.thai === script.thai)) return;
+    remember(
+      [
+        ...thread,
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          thai: script.thai,
+          english: script.english,
+          phonetic: script.phonetic,
+          at: Date.now(),
+        },
+      ],
+      "Outreach Sent",
+      script.thai,
+    );
+  }
+
+  function logReply(raw: string) {
+    const reply = shopReplyFrom(raw);
+    if (!reply.thai) return;
+    const nextThread = [
+      ...thread,
+      {
+        id: crypto.randomUUID(),
+        role: "provider" as const,
+        thai: reply.thai,
+        english: reply.english,
+        phonetic: reply.phonetic,
+        at: Date.now(),
+      },
+    ];
+    setReplyDraft("");
+    setFollowUp(followUpFor(politeness, reply.thai));
+    remember(nextThread, "Provider Replied", script?.thai);
+  }
+
+  function sendFollowUp() {
+    if (!followUp) return;
+    remember(
+      [
+        ...thread,
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          thai: followUp.thai,
+          english: followUp.english,
+          phonetic: followUp.phonetic,
+          at: Date.now(),
+        },
+      ],
+      "Confirmed",
+      followUp.thai,
+    );
+    setFollowUp(null);
   }
 
   async function copy(value: string, label: string) {
@@ -230,16 +299,6 @@ function Desk() {
     downloadBlob(audio.blob, `chiang-mai-voice-note.${extension}`);
   }
 
-  function markSent() {
-    if (!requestId || !script || !provider) return;
-    void tracker.updateRequest({
-      id: requestId,
-      status: "Sent",
-      provider: provider.name,
-      thaiMessage: script.thai,
-    });
-  }
-
   const title =
     category === "custom"
       ? customText.trim() || "Custom errand"
@@ -280,7 +339,7 @@ function Desk() {
               </p>
               <div className="presets">
                 {PRESETS.map((preset) => (
-                  <button key={preset.id} type="button" className={`preset ${preset.id}`} onClick={() => void startErrand(preset.id, preset.title, preset.request)}>
+                  <button key={preset.id} type="button" className={`preset ${preset.id}`} onClick={() => void startErrand(preset.id, preset.request, preset.request)}>
                     <span>{preset.kicker}</span>
                     <strong>{preset.title}</strong>
                     <em>{preset.blurb}</em>
@@ -435,31 +494,84 @@ function Desk() {
                 <button type="button" className="ghost" onClick={() => void copy(script.thai, "thai")}>
                   {copied === "thai" ? "Copied" : "Copy Thai message"}
                 </button>
-                <a className="ghost" href={whatsAppUrl(script.thai)} target="_blank" rel="noreferrer" onClick={markSent}>
+                <a className="ghost" href={whatsAppUrl(script.thai)} target="_blank" rel="noreferrer" onClick={sendOutreach}>
                   Open in WhatsApp
                 </a>
-                <a className="ghost" href={lineUrl(script.thai)} target="_blank" rel="noreferrer" onClick={markSent}>
+                <a className="ghost" href={lineUrl(script.thai)} target="_blank" rel="noreferrer" onClick={sendOutreach}>
                   Open in LINE
                 </a>
                 <button type="button" className="ghost" onClick={download}>
                   Download voice note
                 </button>
-                <button
-                  type="button"
-                  className="ghost"
-                  onClick={() =>
-                    requestId &&
-                    void tracker.updateRequest({
-                      id: requestId,
-                      status: "Resolved",
-                      provider: provider.name,
-                      thaiMessage: script.thai,
-                    })
-                  }
-                >
-                  Mark resolved
+                <button type="button" className="primary" onClick={sendOutreach}>
+                  Send to shop
                 </button>
               </div>
+              <section className="thread">
+                <p className="kicker">WhatsApp with the shop</p>
+                <h2>Provider conversation</h2>
+                <ol className="bubbles">
+                  {thread.map((message) => (
+                    <li key={message.id} className={message.role}>
+                      <strong>{message.role === "assistant" ? "You" : provider.name}</strong>
+                      <p className="thai" lang="th">
+                        {message.thai}
+                      </p>
+                      {message.phonetic ? <p className="phonetic">{message.phonetic}</p> : null}
+                      <p className="english">{message.english}</p>
+                      {message.role === "assistant" ? (
+                        <div className="row-actions">
+                          <button type="button" className="ghost" onClick={() => void copy(message.thai, message.id)}>
+                            {copied === message.id ? "Copied" : "Copy"}
+                          </button>
+                          <a className="ghost" href={whatsAppUrl(message.thai)} target="_blank" rel="noreferrer">
+                            Open in WhatsApp
+                          </a>
+                        </div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+                <label htmlFor="shop-reply">Log / paste the shop’s Thai reply</label>
+                <textarea
+                  id="shop-reply"
+                  value={replyDraft}
+                  placeholder="Paste the shop’s Thai reply"
+                  onChange={(event) => setReplyDraft(event.target.value)}
+                />
+                <div className="actions">
+                  <button type="button" className="primary" disabled={!replyDraft.trim()} onClick={() => logReply(replyDraft)}>
+                    Save shop reply
+                  </button>
+                  <button type="button" className="ghost" onClick={() => logReply(SHOP_REPLY.thai)}>
+                    Simulate shop reply
+                  </button>
+                </div>
+                {followUp ? (
+                  <div className="follow-up">
+                    <p className="kicker">Next reply</p>
+                    <p className="thai" lang="th">
+                      {followUp.thai}
+                    </p>
+                    <p className="phonetic">{followUp.phonetic}</p>
+                    <p className="english">{followUp.english}</p>
+                    <div className="actions">
+                      <button type="button" className="ghost" onClick={() => speakThai(followUp.thai)}>
+                        Play follow-up
+                      </button>
+                      <button type="button" className="ghost" onClick={() => void copy(followUp.thai, "follow")}>
+                        {copied === "follow" ? "Copied" : "Copy Thai message"}
+                      </button>
+                      <a className="ghost" href={whatsAppUrl(followUp.thai)} target="_blank" rel="noreferrer">
+                        Open in WhatsApp
+                      </a>
+                      <button type="button" className="primary" onClick={sendFollowUp}>
+                        Send confirmation
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </section>
               <AddressCard
                 mode={provider.addressMode}
                 draft={address}

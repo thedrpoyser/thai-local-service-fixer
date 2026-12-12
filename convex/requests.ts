@@ -4,10 +4,19 @@ import { v } from "convex/values";
 const status = v.union(
   v.literal("Searching"),
   v.literal("Provider Matched"),
-  v.literal("Voice Note Ready"),
-  v.literal("Sent"),
-  v.literal("Resolved"),
+  v.literal("Outreach Sent"),
+  v.literal("Provider Replied"),
+  v.literal("Confirmed"),
 );
+
+const chatMessage = v.object({
+  id: v.string(),
+  role: v.union(v.literal("assistant"), v.literal("provider")),
+  thai: v.string(),
+  english: v.string(),
+  phonetic: v.optional(v.string()),
+  at: v.number(),
+});
 
 function assertServer(secret: string): void {
   const expected = process.env.CONVEX_SERVER_SECRET ?? "";
@@ -68,16 +77,26 @@ export const patchRow = internalMutationGeneric({
     status,
     provider: v.optional(v.string()),
     thaiMessage: v.optional(v.string()),
+    thread: v.optional(v.array(chatMessage)),
   },
   handler: async (ctx, args) => {
     assertServer(args.serverSecret);
     if (!args.ownerId) throw new Error("Unauthorized");
     const existing = await ctx.db.get(args.id);
     if (!existing || existing.ownerId !== args.ownerId) return null;
+    const thread = args.thread?.slice(0, 12).map((message) => ({
+      id: message.id.slice(0, 40),
+      role: message.role,
+      thai: message.thai.slice(0, 500),
+      english: message.english.slice(0, 500),
+      phonetic: message.phonetic?.slice(0, 500),
+      at: message.at,
+    }));
     await ctx.db.patch(args.id, {
       status: args.status,
       provider: args.provider ?? existing.provider,
       thaiMessage: args.thaiMessage ?? existing.thaiMessage,
+      thread: thread ?? existing.thread,
       updatedAt: Date.now(),
     });
     return args.id;
@@ -122,6 +141,7 @@ export const update = actionGeneric({
     status,
     provider: v.optional(v.string()),
     thaiMessage: v.optional(v.string()),
+    thread: v.optional(v.array(chatMessage)),
   },
   handler: async (ctx, args) => {
     assertServer(args.serverSecret);
@@ -133,6 +153,7 @@ export const update = actionGeneric({
       status: args.status,
       provider: args.provider,
       thaiMessage: args.thaiMessage,
+      thread: args.thread,
     });
   },
 });

@@ -35,18 +35,18 @@ const SCRIPTS: Record<Exclude<CategoryId, "custom">, Record<Politeness, Script>>
   },
   scooter: {
     khrap: {
-      thai: "สวัสดีครับ ผมอยากเช่าสกู๊ตเตอร์เกียร์อัตโนมัติ 125 หรือ 150 ซีซี ประมาณ 7 วันครับ ต้องการร้านที่ไม่เก็บพาสปอร์ตตัวจริง มีหมวกกันน็อก และบอกราคาประกันชัดเจนครับ รบกวนบอกราคาต่อวันกับที่อยู่ร้านด้วยครับ ขอบคุณครับ",
+      thai: "สวัสดีครับ ผมอยากเช่าสกู๊ตเตอร์อัตโนมัติ 3 วัน เพื่อขี่ออกนอกเชียงใหม่ ทั้งปาย ดอยอินทนนท์ หรือเส้นทางสะเมิงครับ รบกวนบอกราคา 3 วันที่ดีที่สุด และรับมัดจำเงินสดโดยไม่ยึดพาสปอร์ตได้ไหมครับ ขอบคุณครับ",
       phonetic:
-        "sà-wàt-dii khráp. phǒm yàak châo sà-góo-dtêr gia àt-dtà-nó-mát nùeng-rói-yîi-sìp-hâa rǔe nùeng-rói-hâa-sìp see-see bprà-maan jèt wan khráp. dtông-gaan ráan thîi mâi gèp páat-sà-bpòt dtuua jing, mii mùak gan-nók, láe bòk raa-khaa bprà-gan chát-jeen khráp. róp-guuan bòk raa-khaa dtòr wan gàp thîi-yùu ráan dûay khráp. khòp-khun khráp.",
+        "sà-wàt-dii khráp. phǒm yàak châo sà-góo-dtêr àt-dtà-nó-mát sǎam wan phûa khìi òk nôk chiang-mài, tháng bpai, doi in-thá-non, rǔe sên thaang sà-meeng khráp. róp-guuan bòk raa-khaa sǎam wan thîi dii thîi sùt, láe ráp mát-jam ngern sòt dooi mâi yút páat-sà-bpòt dâai mǎi khráp. khòp-khun khráp.",
       english:
-        "Hello. I would like to rent an automatic 125 or 150 cc scooter for about seven days. I want a shop that does not keep my original passport, includes helmets, and states the insurance price clearly. Please tell me the daily rate and the shop address. Thank you.",
+        "Hello. I would like an automatic scooter for 3 days to ride outside Chiang Mai: Pai, Doi Inthanon, or the Samoeng Loop. Please tell me your best 3-day price, and whether a cash deposit is enough without holding my passport. Thank you.",
     },
     kha: {
-      thai: "สวัสดีค่ะ ฉันอยากเช่าสกู๊ตเตอร์เกียร์อัตโนมัติ 125 หรือ 150 ซีซี ประมาณ 7 วันค่ะ ต้องการร้านที่ไม่เก็บพาสปอร์ตตัวจริง มีหมวกกันน็อก และบอกราคาประกันชัดเจนค่ะ รบกวนบอกราคาต่อวันกับที่อยู่ร้านด้วยค่ะ ขอบคุณค่ะ",
+      thai: "สวัสดีค่ะ ฉันอยากเช่าสกู๊ตเตอร์อัตโนมัติ 3 วัน เพื่อขี่ออกนอกเชียงใหม่ ทั้งปาย ดอยอินทนนท์ หรือเส้นทางสะเมิงค่ะ รบกวนบอกราคา 3 วันที่ดีที่สุด และรับมัดจำเงินสดโดยไม่ยึดพาสปอร์ตได้ไหมคะ ขอบคุณค่ะ",
       phonetic:
-        "sà-wàt-dii khâ. chǎn yàak châo sà-góo-dtêr gia àt-dtà-nó-mát nùeng-rói-yîi-sìp-hâa rǔe nùeng-rói-hâa-sìp see-see bprà-maan jèt wan khâ. dtông-gaan ráan thîi mâi gèp páat-sà-bpòt dtuua jing, mii mùak gan-nók, láe bòk raa-khaa bprà-gan chát-jeen khâ. róp-guuan bòk raa-khaa dtòr wan gàp thîi-yùu ráan dûay khâ. khòp-khun khâ.",
+        "sà-wàt-dii khâ. chǎn yàak châo sà-góo-dtêr àt-dtà-nó-mát sǎam wan phûa khìi òk nôk chiang-mài, tháng bpai, doi in-thá-non, rǔe sên thaang sà-meeng khâ. róp-guuan bòk raa-khaa sǎam wan thîi dii thîi sùt, láe ráp mát-jam ngern sòt dooi mâi yút páat-sà-bpòt dâai mǎi khá. khòp-khun khâ.",
       english:
-        "Hello. I would like to rent an automatic 125 or 150 cc scooter for about seven days. I want a shop that does not keep my original passport, includes helmets, and states the insurance price clearly. Please tell me the daily rate and the shop address. Thank you.",
+        "Hello. I would like an automatic scooter for 3 days to ride outside Chiang Mai: Pai, Doi Inthanon, or the Samoeng Loop. Please tell me your best 3-day price, and whether a cash deposit is enough without holding my passport. Thank you.",
     },
   },
   clinic: {

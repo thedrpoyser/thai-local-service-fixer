@@ -4,9 +4,9 @@ import { v } from "convex/values";
 export const requestStatus = v.union(
   v.literal("Searching"),
   v.literal("Provider Matched"),
-  v.literal("Voice Note Ready"),
-  v.literal("Sent"),
-  v.literal("Resolved"),
+  v.literal("Outreach Sent"),
+  v.literal("Provider Replied"),
+  v.literal("Confirmed"),
 );
 
 export default defineSchema({
@@ -16,6 +16,18 @@ export default defineSchema({
     title: v.string(),
     provider: v.optional(v.string()),
     thaiMessage: v.optional(v.string()),
+    thread: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          role: v.union(v.literal("assistant"), v.literal("provider")),
+          thai: v.string(),
+          english: v.string(),
+          phonetic: v.optional(v.string()),
+          at: v.number(),
+        }),
+      ),
+    ),
     status: requestStatus,
     createdAt: v.number(),
     updatedAt: v.number(),
