@@ -1,6 +1,5 @@
 import { actionGeneric, internalMutationGeneric, internalQueryGeneric, makeFunctionReference } from "convex/server";
 import { v } from "convex/values";
-import { assertViewer } from "./auth";
 
 const status = v.union(
   v.literal("Searching"),
@@ -10,21 +9,47 @@ const status = v.union(
   v.literal("Resolved"),
 );
 
+function assertServer(secret: string): void {
+  const expected = process.env.CONVEX_SERVER_SECRET ?? "";
+  if (expected.length < 16 || secret.length !== expected.length || !sameText(secret, expected)) {
+    throw new Error("Unauthorized");
+  }
+}
+
+function sameText(left: string, right: string): boolean {
+  let difference = 0;
+  for (let index = 0; index < left.length; index += 1) {
+    difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  }
+  return difference === 0;
+}
+
 export const listRows = internalQueryGeneric({
-  args: {},
-  handler: async (ctx) => {
-    return await ctx.db.query("requests").withIndex("by_updated").order("desc").take(20);
+  args: { serverSecret: v.string(), ownerId: v.string() },
+  handler: async (ctx, args) => {
+    assertServer(args.serverSecret);
+    if (!args.ownerId) throw new Error("Unauthorized");
+    return await ctx.db
+      .query("requests")
+      .withIndex("by_owner", (q) => q.eq("ownerId", args.ownerId))
+      .order("desc")
+      .take(20);
   },
 });
 
 export const insertRow = internalMutationGeneric({
   args: {
+    serverSecret: v.string(),
+    ownerId: v.string(),
     category: v.string(),
     title: v.string(),
   },
   handler: async (ctx, args) => {
+    assertServer(args.serverSecret);
+    if (!args.ownerId) throw new Error("Unauthorized");
     const now = Date.now();
     return await ctx.db.insert("requests", {
+      ownerId: args.ownerId,
       category: args.category,
       title: args.title,
       status: "Searching",
@@ -36,14 +61,17 @@ export const insertRow = internalMutationGeneric({
 
 export const patchRow = internalMutationGeneric({
   args: {
+    serverSecret: v.string(),
+    ownerId: v.string(),
     id: v.id("requests"),
     status,
     provider: v.optional(v.string()),
     thaiMessage: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    assertServer(args.serverSecret);
     const existing = await ctx.db.get(args.id);
-    if (!existing) return null;
+    if (!existing || existing.ownerId !== args.ownerId) return null;
     await ctx.db.patch(args.id, {
       status: args.status,
       provider: args.provider ?? existing.provider,
@@ -59,44 +87,37 @@ const insertRowRef = makeFunctionReference<"mutation">("requests:insertRow");
 const patchRowRef = makeFunctionReference<"mutation">("requests:patchRow");
 
 export const list = actionGeneric({
-  args: { token: v.string() },
+  args: { serverSecret: v.string(), ownerId: v.string() },
   handler: async (ctx, args) => {
-    await assertViewer(args.token);
-    return await ctx.runQuery(listRowsRef, {});
+    assertServer(args.serverSecret);
+    return await ctx.runQuery(listRowsRef, args);
   },
 });
 
 export const create = actionGeneric({
   args: {
-    token: v.string(),
+    serverSecret: v.string(),
+    ownerId: v.string(),
     category: v.string(),
     title: v.string(),
   },
   handler: async (ctx, args) => {
-    await assertViewer(args.token);
-    const id = await ctx.runMutation(insertRowRef, {
-      category: args.category,
-      title: args.title,
-    });
-    return id;
+    assertServer(args.serverSecret);
+    return await ctx.runMutation(insertRowRef, args);
   },
 });
 
 export const update = actionGeneric({
   args: {
-    token: v.string(),
+    serverSecret: v.string(),
+    ownerId: v.string(),
     id: v.id("requests"),
     status,
     provider: v.optional(v.string()),
     thaiMessage: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await assertViewer(args.token);
-    return await ctx.runMutation(patchRowRef, {
-      id: args.id,
-      status: args.status,
-      provider: args.provider,
-      thaiMessage: args.thaiMessage,
-    });
+    assertServer(args.serverSecret);
+    return await ctx.runMutation(patchRowRef, args);
   },
 });

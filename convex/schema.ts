@@ -11,6 +11,7 @@ export const requestStatus = v.union(
 
 export default defineSchema({
   requests: defineTable({
+    ownerId: v.string(),
     category: v.string(),
     title: v.string(),
     provider: v.optional(v.string()),
@@ -18,5 +19,5 @@ export default defineSchema({
     status: requestStatus,
     createdAt: v.number(),
     updatedAt: v.number(),
-  }).index("by_updated", ["updatedAt"]),
+  }).index("by_owner", ["ownerId", "updatedAt"]),
 });
