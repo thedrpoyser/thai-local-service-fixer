@@ -1,9 +1,8 @@
 "use client";
 
-import { ConvexProvider, ConvexReactClient, useMutation, useQuery } from "convex/react";
-import { anyApi } from "convex/server";
-import { Component, createContext, useCallback, useContext, useEffect, useMemo, useState, type ErrorInfo, type ReactNode } from "react";
-import { isRequestStatus, type RequestRecord, type RequestStatus } from "@/lib/types";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { cleanThread } from "@/lib/thread";
+import { isRequestStatus, type ChatMessage, type RequestRecord, type RequestStatus } from "@/lib/types";
 
 const STORAGE_KEY = "tlsf-requests-v1";
 
@@ -12,6 +11,7 @@ type UpdateInput = {
   status: RequestStatus;
   provider?: string;
   thaiMessage?: string;
+  thread?: ChatMessage[];
 };
 
 type Tracker = {
@@ -32,16 +32,6 @@ export function useTracker(): Tracker {
 }
 
 export function RequestsProvider({ children }: { children: ReactNode }) {
-  const url = process.env.NEXT_PUBLIC_CONVEX_URL;
-  if (url) {
-    return (
-      <ConvexBoundary fallback={<LocalTrackerProvider>{children}</LocalTrackerProvider>}>
-        <ConvexProvider client={getClient(url)}>
-          <ConvexTrackerProvider>{children}</ConvexTrackerProvider>
-        </ConvexProvider>
-      </ConvexBoundary>
-    );
-  }
   return <ServerOrLocalTracker>{children}</ServerOrLocalTracker>;
 }
 
@@ -184,6 +174,7 @@ function useLocalTracker(): Tracker {
               status: input.status,
               provider: input.provider ?? record.provider,
               thaiMessage: input.thaiMessage ?? record.thaiMessage,
+              thread: input.thread ?? record.thread,
               updatedAt: Date.now(),
             }
           : record,
@@ -197,81 +188,23 @@ function useLocalTracker(): Tracker {
   );
 }
 
-function ConvexTrackerProvider({ children }: { children: ReactNode }) {
-  const listed = useQuery(anyApi.requests.list);
-  const createMutation = useMutation(anyApi.requests.create);
-  const updateMutation = useMutation(anyApi.requests.update);
-  const [error, setError] = useState<string | null>(null);
-  const requests = useMemo(() => asRecords(listed), [listed]);
-
-  const createRequest = useCallback(
-    async (input: { category: string; title: string }) => {
-      const id = await createMutation(input);
-      setError(null);
-      return String(id);
-    },
-    [createMutation],
-  );
-
-  const updateRequest = useCallback(
-    async (input: UpdateInput) => {
-      try {
-        await updateMutation(input);
-        setError(null);
-      } catch {
-        setError("Convex did not save that update. The errand on screen is still fine.");
-      }
-    },
-    [updateMutation],
-  );
-
-  const value = useMemo<Tracker>(
-    () => ({
-      requests,
-      mode: "convex",
-      ready: listed !== undefined,
-      error,
-      createRequest,
-      updateRequest,
-    }),
-    [requests, listed, error, createRequest, updateRequest],
-  );
-
-  return <TrackerContext.Provider value={value}>{children}</TrackerContext.Provider>;
-}
-
-let convexClient: ConvexReactClient | null = null;
-
-function getClient(url: string): ConvexReactClient {
-  if (!convexClient) convexClient = new ConvexReactClient(url);
-  return convexClient;
-}
-
-class ConvexBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true };
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error("Convex tracker failed, using the local desk.", error, info.componentStack);
-  }
-
-  render() {
-    if (this.state.failed) return this.props.fallback;
-    return this.props.children;
-  }
+function normalizeStatus(value: unknown): RequestStatus | null {
+  if (value === "Voice Note Ready") return "Provider Matched";
+  if (value === "Sent") return "Outreach Sent";
+  if (value === "Resolved") return "Confirmed";
+  return isRequestStatus(value) ? value : null;
 }
 
 function isRecord(value: unknown): value is RequestRecord {
   if (!value || typeof value !== "object") return false;
-  const record = value as Partial<RequestRecord>;
+  const record = value as Partial<RequestRecord> & { status?: unknown };
+  const status = normalizeStatus(record.status);
+  if (!status) return false;
+  record.status = status;
   return (
     typeof record.id === "string" &&
     typeof record.category === "string" &&
     typeof record.title === "string" &&
-    isRequestStatus(record.status) &&
     typeof record.createdAt === "number" &&
     typeof record.updatedAt === "number"
   );
@@ -283,17 +216,20 @@ function asRecords(value: unknown): RequestRecord[] {
     if (!item || typeof item !== "object") return [];
     const doc = item as Record<string, unknown>;
     if (typeof doc._id !== "string" || typeof doc.title !== "string" || typeof doc.category !== "string") return [];
-    if (!isRequestStatus(doc.status)) return [];
+    const status = normalizeStatus(doc.status);
+    if (!status) return [];
     const record: RequestRecord = {
       id: doc._id,
       category: doc.category,
       title: doc.title,
-      status: doc.status,
+      status,
       createdAt: typeof doc.createdAt === "number" ? doc.createdAt : Date.now(),
       updatedAt: typeof doc.updatedAt === "number" ? doc.updatedAt : Date.now(),
     };
     if (typeof doc.provider === "string") record.provider = doc.provider;
     if (typeof doc.thaiMessage === "string") record.thaiMessage = doc.thaiMessage;
+    const thread = cleanThread(doc.thread);
+    if (thread && thread.length > 0) record.thread = thread;
     return [record];
   });
 }

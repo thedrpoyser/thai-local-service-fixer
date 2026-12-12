@@ -1,4 +1,6 @@
 import { providersFor, rulesFor } from "@/lib/catalog";
+import { allowPublic } from "@/lib/access";
+import { httpsUrl } from "@/lib/https";
 import type { CategoryId, Provider, SearchHighlight, SearchResponse } from "@/lib/types";
 import { connection } from "next/server";
 
@@ -12,6 +14,9 @@ type ExaHit = {
 };
 
 export async function POST(request: Request) {
+  const limited = await allowPublic(request, "search", 20);
+  if (limited) return limited;
+
   let body: { category?: string; query?: string };
   try {
     body = (await request.json()) as { category?: string; query?: string };
@@ -20,9 +25,9 @@ export async function POST(request: Request) {
   }
 
   const category = normalizeCategory(body.category);
-  const query = (body.query ?? "").trim();
-  if (!query) {
-    return Response.json({ error: "Describe the errand to search." }, { status: 400 });
+  const query = (body.query ?? "").trim().slice(0, 300);
+  if (query.length < 3) {
+    return Response.json({ error: "Describe the errand in a few words." }, { status: 400 });
   }
 
   const key = process.env.EXA_API_KEY;
@@ -73,7 +78,9 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const limited = await allowPublic(request, "search", 20);
+  if (limited) return limited;
   await connection();
   return Response.json({
     ok: true,
@@ -107,7 +114,7 @@ function mapExa(results: ExaHit[], category: CategoryId): Provider[] {
       area: "Chiang Mai",
       hours: "Confirm on the listing",
       price: "Confirm when you message them",
-      url: hit.url,
+      url: httpsUrl(hit.url) ?? undefined,
       why: snippet || "Live result from Exa. Open the listing before you go.",
       tags: ["Live", "Exa"],
       source: "exa",
@@ -120,7 +127,7 @@ function mapExa(results: ExaHit[], category: CategoryId): Provider[] {
 function toHighlight(hit: ExaHit): SearchHighlight {
   return {
     title: cleanTitle(hit.title) || "Listing",
-    url: hit.url ?? "",
+    url: httpsUrl(hit.url) ?? "",
     text: snippetOf(hit),
   };
 }

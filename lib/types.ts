@@ -1,9 +1,9 @@
 export const REQUEST_STATUSES = [
   "Searching",
   "Provider Matched",
-  "Voice Note Ready",
-  "Sent",
-  "Resolved",
+  "Outreach Sent",
+  "Provider Replied",
+  "Confirmed",
 ] as const;
 
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
@@ -67,12 +67,24 @@ export type Script = {
   english: string;
 };
 
+export type ChatRole = "assistant" | "provider";
+
+export type ChatMessage = {
+  id: string;
+  role: ChatRole;
+  thai: string;
+  english: string;
+  phonetic?: string;
+  at: number;
+};
+
 export type RequestRecord = {
   id: string;
   category: string;
   title: string;
   provider?: string;
   thaiMessage?: string;
+  thread?: ChatMessage[];
   status: RequestStatus;
   createdAt: number;
   updatedAt: number;

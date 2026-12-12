@@ -5,9 +5,9 @@ import { REQUEST_STATUSES, type RequestRecord, type RequestStatus } from "@/lib/
 const SHORT: Record<RequestStatus, string> = {
   Searching: "Searching",
   "Provider Matched": "Matched",
-  "Voice Note Ready": "Voice",
-  Sent: "Sent",
-  Resolved: "Resolved",
+  "Outreach Sent": "Outreach",
+  "Provider Replied": "Replied",
+  Confirmed: "Confirmed",
 };
 
 export function TrackerPanel({
@@ -51,6 +51,9 @@ export function TrackerPanel({
               {record.provider ? record.provider : "No provider yet"}
               <time dateTime={new Date(record.updatedAt).toISOString()}>{formatTime(record.updatedAt)}</time>
             </p>
+            {record.thread && record.thread.length > 0 ? (
+              <p className="thread-peek">{record.thread[record.thread.length - 1]?.english}</p>
+            ) : null}
           </li>
         ))}
       </ol>

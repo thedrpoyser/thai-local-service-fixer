@@ -11,6 +11,15 @@ export type Preset = {
 
 export const PRESETS: Preset[] = [
   {
+    id: "scooter",
+    kicker: "Key demo",
+    title: "3-Day Scooter Out of Town",
+    blurb: "Best price to ride Pai, Doi Inthanon, or the Samoeng Loop.",
+    request: "Where can I find a scooter to travel outside of Chiang Mai for 3 days for the best price?",
+    searchQuery:
+      "Chiang Mai scooter rental 3 days outside the province Pai Doi Inthanon Samoeng Loop cash deposit no passport",
+  },
+  {
     id: "immigration",
     kicker: "Immigration",
     title: "90-Day Immigration Check-in",
@@ -25,14 +34,6 @@ export const PRESETS: Preset[] = [
     blurb: "Not cold, dripping, and who to call around Nimman.",
     request: "Find an air-conditioner technician near Nimman today.",
     searchQuery: "Chiang Mai air conditioner repair handyman HomePro onsite service Nimman",
-  },
-  {
-    id: "scooter",
-    kicker: "Wheels",
-    title: "Trusted Scooter Rental",
-    blurb: "Automatic bikes, no passport deposit, helmets included.",
-    request: "Rent an automatic scooter in Chiang Mai for about a week.",
-    searchQuery: "Chiang Mai scooter rental Nimman no passport deposit English insurance",
   },
   {
     id: "clinic",
@@ -91,24 +92,24 @@ const RULES: Record<CategoryId, Rule[]> = {
   ],
   scooter: [
     {
-      title: "License before you ride",
+      title: "Say the route before you pay",
       detail:
-        "You need a Thai motorcycle license, or your home motorcycle license plus an International Driving Permit that includes motorcycles. Without that, a police fine is likely and the shop's insurance may not pay.",
+        "Pai, Doi Inthanon, and the Samoeng Loop leave Chiang Mai province or the city bowl. Some shops ban that. Ask in the first message, and get a yes in writing.",
     },
     {
-      title: "Do not hand over your passport",
+      title: "Cash deposit, not your passport",
       detail:
-        "Ask to leave a photo of the passport and a cash deposit. Photograph every existing scratch, both sides, before you leave the shop.",
+        "A common hold for a small scooter is about 2,000 baht cash, plus a photo of your passport. Do not leave the original passport.",
     },
     {
-      title: "Helmets and checkpoints",
+      title: "Ask for a 3-day price",
       detail:
-        "Helmets are mandatory. Checkpoints are common around Nimman and on the superhighway. Take two helmets if two people will ride.",
+        "Three days should cost less than three times the daily rate. Scooter Hub lists a Click 160 from 450 baht a day. Fleet CNX lists scooters from 250 baht a day. Ask them to price the whole trip.",
     },
     {
-      title: "Ask what the insurance actually covers",
+      title: "License, helmets, photos",
       detail:
-        "Compulsory Por Ror Bor medical cover is small. Weekly prices are lower than seven times the daily rate. Fleet CNX lists scooters from 250 baht a day. Scooter Hub lists a Honda Click 160 from 450 baht a day.",
+        "You need a Thai motorcycle license, or your home motorcycle license plus an International Driving Permit with motorcycles. Take two helmets. Photograph every scratch before you leave.",
     },
   ],
   clinic: [
@@ -290,11 +291,11 @@ const PROVIDERS: Record<Exclude<CategoryId, "custom">, Provider[]> = {
       nameTh: "สกู๊ตเตอร์ฮับ",
       area: "39 Chom Doi Road, Nimman",
       hours: "Message ahead. English spoken at the shop.",
-      price: "Honda Click 160 from 450 baht/day, 2,400 baht/week on their site",
+      price: "Ask for a 3-day rate. Site lists a Click 160 from 450 baht/day.",
       phone: "065 348 0108",
       url: "https://www.scooterhubchiangmai.com/",
-      why: "A Nimman shop that says it does not hold your passport and does not charge for light scratches.",
-      tags: ["Nimman", "No passport hold", "English"],
+      why: "Tell them you want Pai, Doi Inthanon, or the Samoeng Loop. They already say they do not hold your passport. Confirm the cash deposit and that leaving the province is allowed.",
+      tags: ["Out of town", "Cash deposit", "No passport"],
       source: "curated",
       addressMode: "place",
       address: {
@@ -317,10 +318,10 @@ const PROVIDERS: Record<Exclude<CategoryId, "custom">, Provider[]> = {
       nameTh: "ฟลีต เชียงใหม่",
       area: "29 Nimmanhaemin Soi 17",
       hours: "Every day 10:00–19:00",
-      price: "Scooters from 250 baht/day. Cash deposit, passport photo only.",
+      price: "From 250 baht/day. Cash deposit, often about 2,000 baht on a small scooter.",
       url: "https://fleetcnx.com/",
-      why: "Lists the license they expect, two helmets, and a deposit instead of your passport.",
-      tags: ["Nimman Soi 17", "Deposit", "Daily 10–19"],
+      why: "A Nimman shop that takes a cash deposit instead of your passport. Name the 3-day route, Pai, Doi Inthanon, or Samoeng, before you ride.",
+      tags: ["3-day trip", "Cash deposit", "Two helmets"],
       source: "curated",
       addressMode: "place",
       address: {

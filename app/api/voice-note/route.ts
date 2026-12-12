@@ -1,3 +1,4 @@
+import { allowPublic } from "@/lib/access";
 import { connection } from "next/server";
 
 const MALE_VOICE = "JBFqnCBsd6RMkjVDRZzb";
@@ -5,6 +6,9 @@ const FEMALE_VOICE = "21m00Tcm4TlvDq8ikWAM";
 const MAX_CHARS = 700;
 
 export async function POST(request: Request) {
+  const limited = await allowPublic(request, "voice", 8);
+  if (limited) return limited;
+
   let body: { text?: string; politeness?: string };
   try {
     body = (await request.json()) as { text?: string; politeness?: string };
@@ -67,7 +71,9 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const limited = await allowPublic(request, "voice", 8);
+  if (limited) return limited;
   await connection();
   return Response.json({
     ok: true,
