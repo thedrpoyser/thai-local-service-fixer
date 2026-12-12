@@ -762,13 +762,11 @@ function PasscodeUnlock() {
   const [note, setNote] = useState("");
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const fromLink = params.get("demo");
-    if (!fromLink) return;
-    params.delete("demo");
-    const query = params.toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
-    void unlock(fromLink);
+    const marker = "#demo=";
+    if (!window.location.hash.startsWith(marker)) return;
+    const fromLink = decodeURIComponent(window.location.hash.slice(marker.length));
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    if (fromLink) void unlock(fromLink);
   }, []);
 
   async function unlock(value: string) {

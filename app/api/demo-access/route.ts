@@ -1,8 +1,8 @@
-import { demoSessionCookie, limited, openDesk, passcodeMatches } from "@/lib/access";
+import { clientAddress, demoSessionCookie, limited, openDesk, passcodeMatches } from "@/lib/access";
 
 export async function POST(request: Request) {
   const desk = openDesk(request);
-  const stop = limited(desk.ownerId, "demo-access", 8, desk.headers);
+  const stop = limited(clientAddress(request), "demo-access", 5, desk.headers);
   if (stop) return stop;
 
   let code = "";

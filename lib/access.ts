@@ -70,8 +70,14 @@ export function openDesk(request: Request): { ownerId: string; headers: Headers 
   return { ownerId, headers };
 }
 
-export function limited(ownerId: string, bucket: string, limit: number, headers: Headers): Response | null {
-  if (take(`${bucket}:${ownerId}`, limit, 10 * 60 * 1000)) return null;
+export function clientAddress(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  const address = forwarded || request.headers.get("x-real-ip")?.trim() || "unknown";
+  return address.slice(0, 80);
+}
+
+export function limited(caller: string, bucket: string, limit: number, headers: Headers): Response | null {
+  if (take(`${bucket}:${caller}`, limit, 10 * 60 * 1000)) return null;
   return Response.json(
     { error: "Too many requests. Wait a few minutes and try again." },
     { status: 429, headers },
