@@ -16,15 +16,13 @@ const STATUSES: RequestStatus[] = [
 const PRIVATE = { "cache-control": "private, no-store" };
 
 export async function GET(request: Request) {
-  const gate = await authorize(request, "requests", 80);
-  if (gate instanceof Response) return gate;
+  const gate = await authorize(request);
   await connection();
   return Response.json(await listFor(gate.ownerId), { headers: PRIVATE });
 }
 
 export async function POST(request: Request) {
-  const gate = await authorize(request, "requests", 80);
-  if (gate instanceof Response) return gate;
+  const gate = await authorize(request);
   const body = await readJson(request);
   const category = stringField(body, "category");
   const title = stringField(body, "title");
@@ -51,8 +49,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const gate = await authorize(request, "requests", 80);
-  if (gate instanceof Response) return gate;
+  const gate = await authorize(request);
   const body = await readJson(request);
   const id = stringField(body, "id");
   const status = stringField(body, "status");

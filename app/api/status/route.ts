@@ -1,9 +1,6 @@
-import { allowPublic } from "@/lib/access";
 import { connection } from "next/server";
 
-export async function GET(request: Request) {
-  const limited = await allowPublic(request, "status", 60);
-  if (limited) return limited;
+export async function GET() {
   await connection();
   return Response.json({
     exa: Boolean(process.env.EXA_API_KEY),

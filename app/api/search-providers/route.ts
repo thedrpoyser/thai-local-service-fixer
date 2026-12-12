@@ -1,5 +1,4 @@
 import { providersFor, rulesFor } from "@/lib/catalog";
-import { allowPublic } from "@/lib/access";
 import { httpsUrl } from "@/lib/https";
 import type { CategoryId, Provider, SearchHighlight, SearchResponse } from "@/lib/types";
 import { connection } from "next/server";
@@ -14,9 +13,6 @@ type ExaHit = {
 };
 
 export async function POST(request: Request) {
-  const limited = await allowPublic(request, "search", 20);
-  if (limited) return limited;
-
   let body: { category?: string; query?: string };
   try {
     body = (await request.json()) as { category?: string; query?: string };
@@ -78,9 +74,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET(request: Request) {
-  const limited = await allowPublic(request, "search", 20);
-  if (limited) return limited;
+export async function GET() {
   await connection();
   return Response.json({
     ok: true,
