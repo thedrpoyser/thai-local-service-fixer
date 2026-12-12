@@ -1,0 +1,537 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AddressCard, addressFromProvider } from "@/components/AddressCard";
+import { RequestsProvider, useTracker } from "@/components/RequestsProvider";
+import { TrackerPanel } from "@/components/TrackerPanel";
+import { formatThaiAddress, lineUrl, whatsAppUrl } from "@/lib/address";
+import { PRESETS, providersFor, rulesFor, searchQueryFor } from "@/lib/catalog";
+import { scriptFor } from "@/lib/messages";
+import { base64ToBlob, downloadBlob, speakThai, stopSpeaking, synthesizeDemoWav } from "@/lib/speech";
+import type { CategoryId, Politeness, Provider, Script, SearchResponse, ThaiAddress } from "@/lib/types";
+
+type Step = 1 | 2 | 3;
+
+type Services = {
+  exa: boolean;
+  elevenlabs: boolean;
+  convex: boolean;
+};
+
+type VoiceAudio = {
+  mode: "live" | "demo";
+  blob: Blob;
+  mimeType: string;
+};
+
+export function FixerApp() {
+  return (
+    <RequestsProvider>
+      <Desk />
+    </RequestsProvider>
+  );
+}
+
+function Desk() {
+  const tracker = useTracker();
+  const [services, setServices] = useState<Services>({ exa: false, elevenlabs: false, convex: false });
+  const [step, setStep] = useState<Step>(1);
+  const [politeness, setPoliteness] = useState<Politeness>("khrap");
+  const [category, setCategory] = useState<CategoryId | null>(null);
+  const [customText, setCustomText] = useState("");
+  const [customError, setCustomError] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [result, setResult] = useState<SearchResponse | null>(null);
+  const [provider, setProvider] = useState<Provider | null>(null);
+  const [requestId, setRequestId] = useState<string | null>(null);
+  const [script, setScript] = useState<Script | null>(null);
+  const [audio, setAudio] = useState<VoiceAudio | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [copied, setCopied] = useState("");
+  const [address, setAddress] = useState<ThaiAddress | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrl = useRef<string | null>(null);
+  const updateRef = useRef(tracker.updateRequest);
+  updateRef.current = tracker.updateRequest;
+
+  useEffect(() => {
+    void fetch("/api/status")
+      .then((response) => response.json())
+      .then((payload: Services) => setServices(payload))
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+      if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (step !== 3 || !category || !provider) return;
+    const nextScript = scriptFor(category, politeness, customText);
+    const demo = synthesizeDemoWav(nextScript.thai);
+    setScript(nextScript);
+    setAudio({ mode: "demo", blob: demo, mimeType: "audio/wav" });
+    if (requestId) {
+      void updateRef.current({
+        id: requestId,
+        status: "Voice Note Ready",
+        provider: provider.name,
+        thaiMessage: nextScript.thai,
+      });
+    }
+
+    let cancelled = false;
+    void fetch("/api/voice-note", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: nextScript.thai, politeness }),
+    })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return (await response.json()) as {
+          mode?: string;
+          audioBase64?: string | null;
+          mimeType?: string | null;
+        };
+      })
+      .then((payload) => {
+        if (cancelled || !payload || payload.mode !== "live" || !payload.audioBase64) return;
+        setAudio({
+          mode: "live",
+          blob: base64ToBlob(payload.audioBase64, payload.mimeType || "audio/mpeg"),
+          mimeType: payload.mimeType || "audio/mpeg",
+        });
+        setServices((current) => ({ ...current, elevenlabs: true }));
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+      stopSpeaking();
+    };
+  }, [step, category, politeness, customText, provider, requestId]);
+
+  async function startErrand(nextCategory: CategoryId, title: string, detail: string) {
+    setCategory(nextCategory);
+    setProvider(null);
+    setScript(null);
+    setAudio(null);
+    setResult(null);
+    setSearching(true);
+    setStep(2);
+    setCustomError("");
+    const id = await tracker.createRequest({ category: nextCategory, title });
+    setRequestId(id);
+    const query = searchQueryFor(nextCategory, detail);
+    try {
+      const response = await fetch("/api/search-providers", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ category: nextCategory, query }),
+      });
+      if (!response.ok) throw new Error("search failed");
+      const payload = (await response.json()) as SearchResponse;
+      setResult(payload);
+      if (payload.mode === "live") setServices((current) => ({ ...current, exa: true }));
+    } catch {
+      setResult({
+        mode: "demo",
+        fallback: true,
+        providers: providersFor(nextCategory),
+        rules: rulesFor(nextCategory),
+        highlights: [],
+      });
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function chooseProvider(next: Provider) {
+    setProvider(next);
+    setAddress(addressFromProvider(next.address, next.addressMode));
+    setStep(3);
+    if (requestId) {
+      void tracker.updateRequest({
+        id: requestId,
+        status: "Provider Matched",
+        provider: next.name,
+      });
+    }
+  }
+
+  function reset() {
+    stopSpeaking();
+    setStep(1);
+    setCategory(null);
+    setProvider(null);
+    setResult(null);
+    setScript(null);
+    setAudio(null);
+    setRequestId(null);
+    setAddress(null);
+    setPlaying(false);
+  }
+
+  async function copy(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = value;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    setCopied(label);
+    window.setTimeout(() => setCopied(""), 1600);
+  }
+
+  function play() {
+    if (!script || !audio) return;
+    setPlaying(true);
+    if (audio.mode === "live") {
+      const url = URL.createObjectURL(audio.blob);
+      if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
+      audioUrl.current = url;
+      const element = audioRef.current;
+      if (!element) {
+        setPlaying(false);
+        return;
+      }
+      element.src = url;
+      void element.play().catch(() => setPlaying(false));
+      return;
+    }
+    speakThai(script.thai, {
+      onend: () => setPlaying(false),
+      onerror: () => {
+        const element = audioRef.current;
+        if (!element) {
+          setPlaying(false);
+          return;
+        }
+        const url = URL.createObjectURL(audio.blob);
+        if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
+        audioUrl.current = url;
+        element.src = url;
+        void element.play().catch(() => setPlaying(false));
+      },
+    });
+  }
+
+  function download() {
+    if (!audio) return;
+    const extension = audio.mimeType === "audio/mpeg" ? "mp3" : "wav";
+    downloadBlob(audio.blob, `chiang-mai-voice-note.${extension}`);
+  }
+
+  function markSent() {
+    if (!requestId || !script || !provider) return;
+    void tracker.updateRequest({
+      id: requestId,
+      status: "Sent",
+      provider: provider.name,
+      thaiMessage: script.thai,
+    });
+  }
+
+  const title =
+    category === "custom"
+      ? customText.trim() || "Custom errand"
+      : (PRESETS.find((preset) => preset.id === category)?.title ?? "Errand");
+
+  return (
+    <>
+      <header className="topbar">
+        <div className="brand">
+          <span className="mark" aria-hidden="true">
+            ก
+          </span>
+          <span className="brand-copy">
+            <strong>Fixer</strong>
+            <span>Thai Local Service · Chiang Mai</span>
+          </span>
+        </div>
+        <div className="pills" aria-label="Service mode">
+          <ServicePill name="Exa" live={services.exa} />
+          <ServicePill name="Voice" live={services.elevenlabs} />
+          <ServicePill name="Tracker" live={services.convex || tracker.mode === "convex"} />
+        </div>
+      </header>
+      <div className="shell">
+        <main className="stage">
+          <ol className="steps">
+            <StepButton index={1} current={step} enabled onClick={() => setStep(1)} label="Describe" />
+            <StepButton index={2} current={step} enabled={result !== null || searching} onClick={() => setStep(2)} label="Matches" />
+            <StepButton index={3} current={step} enabled={provider !== null} onClick={() => setStep(3)} label="Voice note" />
+          </ol>
+
+          {step === 1 ? (
+            <section>
+              <p className="kicker">Step 1 · three minutes on stage</p>
+              <h1 className="display">Describe the errand.</h1>
+              <p className="lead">
+                Pick a Chiang Mai desk. You get a shortlist, the current rules, and a polite Thai voice note you can send on WhatsApp or LINE.
+              </p>
+              <div className="presets">
+                {PRESETS.map((preset) => (
+                  <button key={preset.id} type="button" className={`preset ${preset.id}`} onClick={() => void startErrand(preset.id, preset.title, preset.request)}>
+                    <span>{preset.kicker}</span>
+                    <strong>{preset.title}</strong>
+                    <em>{preset.blurb}</em>
+                  </button>
+                ))}
+              </div>
+              <PolitenessControl value={politeness} onChange={setPoliteness} />
+              <form
+                className="custom"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const detail = customText.trim();
+                  if (detail.length < 4) {
+                    setCustomError("Add a few words so the note knows what to ask for.");
+                    return;
+                  }
+                  void startErrand("custom", detail.slice(0, 80), detail);
+                }}
+              >
+                <label htmlFor="errand">Or describe your own errand</label>
+                <textarea
+                  id="errand"
+                  value={customText}
+                  placeholder="Pay the electricity bill at the Nimman condo, or find someone to translate a lease."
+                  onChange={(event) => setCustomText(event.target.value)}
+                />
+                {customError ? <p className="form-error">{customError}</p> : null}
+                <button className="primary" type="submit">
+                  Find vetted matches
+                </button>
+              </form>
+            </section>
+          ) : null}
+
+          {step === 2 ? (
+            <section>
+              <p className="kicker">Step 2 · vetted Chiang Mai matches</p>
+              <h1 className="display">{title}</h1>
+              <ModeBanner result={result} searching={searching} />
+              {searching ? <div className="skeleton" aria-hidden="true" /> : null}
+              {result ? (
+                <div className="match-layout">
+                  <div className="matches">
+                    {result.providers.map((item, index) => (
+                      <article key={item.id} className="match">
+                        {index === 0 ? <p className="ribbon">{result.mode === "live" ? "Top live result" : "Desk pick"}</p> : null}
+                        <h2>{item.name}</h2>
+                        {item.nameTh ? <p className="thai name-th" lang="th">{item.nameTh}</p> : null}
+                        <ul className="tags">
+                          {item.tags.map((tag) => (
+                            <li key={tag}>{tag}</li>
+                          ))}
+                        </ul>
+                        <dl>
+                          <div>
+                            <dt>Area</dt>
+                            <dd>{item.area}</dd>
+                          </div>
+                          <div>
+                            <dt>Hours</dt>
+                            <dd>{item.hours}</dd>
+                          </div>
+                          <div>
+                            <dt>Price</dt>
+                            <dd>{item.price}</dd>
+                          </div>
+                        </dl>
+                        <p>{item.why}</p>
+                        <div className="row-actions">
+                          {item.phone ? <a href={`tel:${item.phone.replace(/\s/g, "")}`}>{item.phone}</a> : null}
+                          {item.url ? (
+                            <a href={item.url} target="_blank" rel="noreferrer">
+                              Listing
+                            </a>
+                          ) : null}
+                          <button type="button" className="primary" onClick={() => chooseProvider(item)}>
+                            Use this match
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                  <aside className="rules">
+                    <h2>Current rules</h2>
+                    <ol>
+                      {result.rules.map((rule) => (
+                        <li key={rule.title}>
+                          <strong>{rule.title}</strong>
+                          <span>{rule.detail}</span>
+                        </li>
+                      ))}
+                    </ol>
+                    {result.highlights.length > 0 ? (
+                      <div className="highlights">
+                        <h3>From the web</h3>
+                        {result.highlights.map((item) => (
+                          <p key={item.url || item.title}>
+                            {item.url ? (
+                              <a href={item.url} target="_blank" rel="noreferrer">
+                                {item.title}
+                              </a>
+                            ) : (
+                              item.title
+                            )}
+                            {item.text ? ` — ${item.text}` : ""}
+                          </p>
+                        ))}
+                      </div>
+                    ) : null}
+                    <p className="quiet">Curated briefing for the demo. Confirm on the official site or by phone before you go.</p>
+                  </aside>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
+          {step === 3 && script && provider && address ? (
+            <section>
+              <p className="kicker">Step 3 · polite Thai voice note</p>
+              <h1 className="display">Ready to send.</h1>
+              <p className="lead">
+                {provider.name}
+                {audio?.mode === "live" ? " · ElevenLabs, eleven_multilingual_v2" : " · Demo voice on this device"}
+              </p>
+              <PolitenessControl value={politeness} onChange={setPoliteness} />
+              <blockquote className="thai-card">
+                <p className="thai" lang="th">
+                  {script.thai}
+                </p>
+                <p className="phonetic">{script.phonetic}</p>
+                <p className="english">{script.english}</p>
+              </blockquote>
+              <div className={`player ${playing ? "on" : ""}`}>
+                <button type="button" className="primary" onClick={play}>
+                  {playing ? "Playing Thai…" : "Play Thai voice note"}
+                </button>
+                <span className="wave" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <audio ref={audioRef} onEnded={() => setPlaying(false)} preload="none" />
+              </div>
+              <p className="quiet">
+                {audio?.mode === "live"
+                  ? "This is a studio MP3. Download it or send the text."
+                  : "Demo Mode speaks Thai with this browser. Download saves a synthesized note until an ElevenLabs key is connected."}
+              </p>
+              <div className="actions">
+                <button type="button" className="ghost" onClick={() => void copy(script.thai, "thai")}>
+                  {copied === "thai" ? "Copied" : "Copy Thai message"}
+                </button>
+                <a className="ghost" href={whatsAppUrl(script.thai)} target="_blank" rel="noreferrer" onClick={markSent}>
+                  Open in WhatsApp
+                </a>
+                <a className="ghost" href={lineUrl(script.thai)} target="_blank" rel="noreferrer" onClick={markSent}>
+                  Open in LINE
+                </a>
+                <button type="button" className="ghost" onClick={download}>
+                  Download voice note
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() =>
+                    requestId &&
+                    void tracker.updateRequest({
+                      id: requestId,
+                      status: "Resolved",
+                      provider: provider.name,
+                      thaiMessage: script.thai,
+                    })
+                  }
+                >
+                  Mark resolved
+                </button>
+              </div>
+              <AddressCard
+                mode={provider.addressMode}
+                draft={address}
+                copied={copied === "address"}
+                onChange={setAddress}
+                onCopy={() => void copy(formatThaiAddress(address), "address")}
+              />
+              <button type="button" className="text-button" onClick={reset}>
+                New errand
+              </button>
+            </section>
+          ) : null}
+        </main>
+        <TrackerPanel
+          requests={tracker.requests}
+          activeId={requestId}
+          mode={tracker.mode}
+          ready={tracker.ready}
+          error={tracker.error}
+        />
+      </div>
+    </>
+  );
+}
+
+function ServicePill({ name, live }: { name: string; live: boolean }) {
+  return <span className={live ? "pill live" : "pill demo"}>{live ? `${name} live` : `${name} demo`}</span>;
+}
+
+function StepButton({
+  index,
+  current,
+  enabled,
+  label,
+  onClick,
+}: {
+  index: Step;
+  current: Step;
+  enabled: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  const state = current === index ? "on" : current > index ? "done" : "";
+  return (
+    <li>
+      <button type="button" className={`step ${state}`} disabled={!enabled && current !== index} onClick={onClick}>
+        <span>{index}</span>
+        {label}
+      </button>
+    </li>
+  );
+}
+
+function PolitenessControl({ value, onChange }: { value: Politeness; onChange: (value: Politeness) => void }) {
+  return (
+    <div className="politeness">
+      <span>Polite particle</span>
+      <div className="segment" role="group" aria-label="Polite particle">
+        <button type="button" aria-pressed={value === "khrap"} className={value === "khrap" ? "on" : ""} onClick={() => onChange("khrap")}>
+          ครับ (khrap)
+        </button>
+        <button type="button" aria-pressed={value === "kha"} className={value === "kha" ? "on" : ""} onClick={() => onChange("kha")}>
+          ค่ะ (kha)
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ModeBanner({ result, searching }: { result: SearchResponse | null; searching: boolean }) {
+  if (searching) return <p className="banner">Checking Chiang Mai matches…</p>;
+  if (!result) return null;
+  if (result.mode === "live") return <p className="banner live">Live · Exa. Confirm hours and prices on the listing.</p>;
+  if (result.fallback) return <p className="banner">Exa did not answer, so this is the curated Chiang Mai desk.</p>;
+  return <p className="banner">Demo · curated Chiang Mai shortlist. Add an Exa key for a live search.</p>;
+}
