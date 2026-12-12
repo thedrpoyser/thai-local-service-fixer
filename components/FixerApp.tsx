@@ -87,10 +87,17 @@ function Desk() {
           mode?: string;
           audioBase64?: string | null;
           mimeType?: string | null;
+          signInForLive?: boolean;
         };
       })
       .then((payload) => {
-        if (cancelled || !payload || payload.mode !== "live" || !payload.audioBase64) return;
+        if (cancelled || !payload) return;
+        if (payload.mode !== "live" || !payload.audioBase64) {
+          if ("signInForLive" in payload && payload.signInForLive) {
+            setServices((current) => ({ ...current, elevenlabs: false }));
+          }
+          return;
+        }
         setAudio({
           mode: "live",
           blob: base64ToBlob(payload.audioBase64, payload.mimeType || "audio/mpeg"),
@@ -568,7 +575,7 @@ function Desk() {
               <p className="quiet">
                 {audio?.mode === "live"
                   ? "WhatsApp and LINE open with this voice note attached."
-                  : "WhatsApp and LINE open with the voice note attached. On this browser the file is the demo recording until an ElevenLabs key is connected."}
+                  : "Sign in for a live ElevenLabs voice note. This playback uses the free browser voice, and WhatsApp or LINE still attach that recording."}
               </p>
               <div className="actions">
                 <button type="button" className="ghost" onClick={() => void copy(script.thai, "thai")}>
@@ -753,6 +760,9 @@ function ModeBanner({ result, searching }: { result: SearchResponse | null; sear
   if (searching) return <p className="banner">Checking Chiang Mai matches…</p>;
   if (!result) return null;
   if (result.mode === "live") return <p className="banner live">Live · Exa. Confirm hours and prices on the listing.</p>;
+  if (result.signInForLive) {
+    return <p className="banner">Sign in to search live with Exa. This is the free desk list.</p>;
+  }
   if (result.fallback) return <p className="banner">Exa did not answer, so this is the curated Chiang Mai desk.</p>;
   return <p className="banner">Demo · curated Chiang Mai shortlist. Add an Exa key for a live search.</p>;
 }

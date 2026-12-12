@@ -56,6 +56,7 @@ export type SearchHighlight = {
 export type SearchResponse = {
   mode: "live" | "demo";
   fallback: boolean;
+  signInForLive?: boolean;
   providers: Provider[];
   rules: Rule[];
   highlights: SearchHighlight[];

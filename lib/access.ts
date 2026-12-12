@@ -1,5 +1,13 @@
+import { getIdentity } from "../cursor/identity";
+
 const COOKIE = "tlsf_desk";
 const buckets = new Map<string, { count: number; reset: number }>();
+
+export async function paidCaller(request: Request): Promise<string | null> {
+  const identity = await getIdentity(request);
+  if (!identity.verified || identity.simulated || !identity.sub) return null;
+  return identity.sub;
+}
 
 export function openDesk(request: Request): { ownerId: string; headers: Headers } {
   const headers = new Headers({ "cache-control": "private, no-store" });

@@ -1,4 +1,4 @@
-import { limited, openDesk } from "@/lib/access";
+import { limited, paidCaller } from "@/lib/access";
 import { connection } from "next/server";
 
 const MALE_VOICE = "JBFqnCBsd6RMkjVDRZzb";
@@ -6,24 +6,27 @@ const FEMALE_VOICE = "21m00Tcm4TlvDq8ikWAM";
 const MAX_CHARS = 700;
 
 export async function POST(request: Request) {
-  const desk = openDesk(request);
-  const stop = limited(desk.ownerId, "voice", 10, desk.headers);
-  if (stop) return stop;
+  const caller = await paidCaller(request);
+  const headers = new Headers({ "cache-control": "private, no-store" });
+  if (caller) {
+    const stop = limited(caller, "voice", 10, headers);
+    if (stop) return stop;
+  }
   let body: { text?: string; politeness?: string };
   try {
     body = (await request.json()) as { text?: string; politeness?: string };
   } catch {
-    return Response.json({ error: "Expected JSON." }, { status: 400, headers: desk.headers });
+    return Response.json({ error: "Expected JSON." }, { status: 400, headers });
   }
 
   const text = (body.text ?? "").trim();
   if (!text || text.length > MAX_CHARS) {
-    return Response.json({ error: "Give a short Thai note to read." }, { status: 400, headers: desk.headers });
+    return Response.json({ error: "Give a short Thai note to read." }, { status: 400, headers });
   }
 
-  const key = process.env.ELEVENLABS_API_KEY;
+  const key = caller ? process.env.ELEVENLABS_API_KEY : undefined;
   if (!key) {
-    return Response.json(demoVoice(false), { headers: desk.headers });
+    return Response.json({ ...demoVoice(false), signInForLive: !caller }, { headers });
   }
 
   const voiceId =
@@ -54,7 +57,7 @@ export async function POST(request: Request) {
     );
 
     if (!upstream.ok) {
-      return Response.json(demoVoice(true), { headers: desk.headers });
+      return Response.json(demoVoice(true), { headers });
     }
 
     const bytes = Buffer.from(await upstream.arrayBuffer());
@@ -67,10 +70,10 @@ export async function POST(request: Request) {
         audioBase64: bytes.toString("base64"),
         fallback: false,
       },
-      { headers: desk.headers },
+      { headers },
     );
   } catch {
-    return Response.json(demoVoice(true), { headers: desk.headers });
+    return Response.json(demoVoice(true), { headers });
   }
 }
 
@@ -79,9 +82,6 @@ export async function GET() {
   return Response.json({
     ok: true,
     route: "voice-note",
-    elevenlabs: Boolean(process.env.ELEVENLABS_API_KEY),
-    voiceId: Boolean(process.env.ELEVENLABS_VOICE_ID),
-    model: "eleven_multilingual_v2",
   });
 }
 

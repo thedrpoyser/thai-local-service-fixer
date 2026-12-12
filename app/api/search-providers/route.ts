@@ -1,5 +1,5 @@
 import { providersFor, rulesFor } from "@/lib/catalog";
-import { limited, openDesk } from "@/lib/access";
+import { limited, paidCaller } from "@/lib/access";
 import { httpsUrl } from "@/lib/https";
 import type { CategoryId, Provider, SearchHighlight, SearchResponse } from "@/lib/types";
 import { connection } from "next/server";
@@ -14,25 +14,28 @@ type ExaHit = {
 };
 
 export async function POST(request: Request) {
-  const desk = openDesk(request);
-  const stop = limited(desk.ownerId, "search", 20, desk.headers);
-  if (stop) return stop;
+  const caller = await paidCaller(request);
+  const headers = new Headers({ "cache-control": "private, no-store" });
+  if (caller) {
+    const stop = limited(caller, "search", 20, headers);
+    if (stop) return stop;
+  }
   let body: { category?: string; query?: string };
   try {
     body = (await request.json()) as { category?: string; query?: string };
   } catch {
-    return Response.json({ error: "Expected JSON." }, { status: 400, headers: desk.headers });
+    return Response.json({ error: "Expected JSON." }, { status: 400, headers });
   }
 
   const category = normalizeCategory(body.category);
   const query = (body.query ?? "").trim().slice(0, 300);
   if (query.length < 3) {
-    return Response.json({ error: "Describe the errand in a few words." }, { status: 400, headers: desk.headers });
+    return Response.json({ error: "Describe the errand in a few words." }, { status: 400, headers });
   }
 
-  const key = process.env.EXA_API_KEY;
+  const key = caller ? process.env.EXA_API_KEY : undefined;
   if (!key) {
-    return Response.json(demoPayload(category, false), { headers: desk.headers });
+    return Response.json({ ...demoPayload(category, false), signInForLive: !caller }, { headers });
   }
 
   try {
@@ -55,13 +58,13 @@ export async function POST(request: Request) {
     });
 
     if (!upstream.ok) {
-      return Response.json(demoPayload(category, true), { headers: desk.headers });
+      return Response.json(demoPayload(category, true), { headers });
     }
 
     const payload = (await upstream.json()) as { results?: ExaHit[] };
     const providers = mapExa(payload.results ?? [], category);
     if (providers.length === 0) {
-      return Response.json(demoPayload(category, true), { headers: desk.headers });
+      return Response.json(demoPayload(category, true), { headers });
     }
 
     const highlights = (payload.results ?? []).slice(0, 3).map(toHighlight);
@@ -72,9 +75,9 @@ export async function POST(request: Request) {
       rules: rulesFor(category),
       highlights,
     };
-    return Response.json(response, { headers: desk.headers });
+    return Response.json(response, { headers });
   } catch {
-    return Response.json(demoPayload(category, true), { headers: desk.headers });
+    return Response.json(demoPayload(category, true), { headers });
   }
 }
 
@@ -83,7 +86,6 @@ export async function GET() {
   return Response.json({
     ok: true,
     route: "search-providers",
-    exa: Boolean(process.env.EXA_API_KEY),
   });
 }
 
